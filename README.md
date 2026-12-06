@@ -43,7 +43,9 @@ with a real interface — no YAML dashboards to assemble, no second cloud app.
 - **Sensors**: temperature, humidity, light, soil moisture and conductivity from Home
   Assistant entities, mapped to a plant or a room.
 - **AI advice (optional)**: Gemini or OpenAI with structured output, explicit preview and
-  selective application. Disabled by default; automatic application is off.
+  selective application. The daily AI plan receives mapped temperature/humidity sensors,
+  fresh weather and the real watering cadence on every run. Disabled by default; automatic
+  application is off.
 - **Knowledge**: Pl@ntNet plant identification, iNaturalist species catalog, Perenual and
   Open Plantbook profiles, nine care guides and a guided symptom check.
 - **Labels**: QR/NFC labels that open the plant through the stable Home Assistant panel URL.

@@ -1,7 +1,7 @@
 """Behavior fixtures derived from Models.swift/CarePlanLearner.swift, not UI internals."""
 from datetime import datetime, timezone
 from uuid import uuid4
-from plantcare_web.backend.domain import schedule, learning, accepted_water, minimum_water, stable_water, early_watering_evidence
+from plantcare_web.backend.domain import schedule, learning, safe_water, minimum_water, stable_water, early_watering_evidence, action_reason
 from plantcare_web.backend.care_kinds import canonical_kind
 
 def plant(**values):
@@ -107,15 +107,23 @@ def test_learning_step_is_capped_by_grower_experience():
     assert expert['experience']=='esperto'
 
 
-def test_succulent_safety_has_priority_over_ai_25_percent():
+def test_succulent_safety_has_priority_over_ai_proposals():
     p=plant();p['category']='Succulenta';p['light']='Luce bassa'
     assert minimum_water(p)==30
-    assert accepted_water(1,7,30)==30
+    assert safe_water(p,1)==30
 
-def test_stable_baseline_does_not_compound_yesterdays_ai():
+def test_ai_action_reason_ignores_stale_learning():
+    p=plant();p['carePlanMode']='AI'
+    p['adaptivePlan']={'seasonName':'Riposo vegetativo','revisionSource':'AI','revisionReason':'Freddo e rinvii onorati.','careLearning':{'explanation':'Le ultime cure indicano circa 5 giorni tra le annaffiature.'}}
+    reason=action_reason(p,'water',9,language='it')
+    assert 'Freddo e rinvii onorati' in reason
+    assert '5 giorni' not in reason
+
+
+def test_safe_water_keeps_physical_bounds_without_the_old_ai_percent():
     p=plant();p['adaptivePlan']={'verdantWateringDays':12};p['wateringInterval']=15;p['careFrequencyPreference']='Frequente'
     assert stable_water(p)==10
-    assert accepted_water(100,stable_water(p),1)==12
+    assert safe_water(p,100)==35
 
 
 def test_repeated_early_waterings_reduce_interval_with_profile_guardrails():

@@ -22,7 +22,7 @@ The original Swift project (`PlantCare2.0`, adjacent folder) is the functional r
 | Archive and care | `Models.swift`, `PlantStore.swift` | Central SQLite; tombstones for correct projections |
 | Scheduling | `PlantCareStateReducer`, `PlantCareScheduleProjector` | Local dates, fertilizer alignment, authoritative postponements |
 | Learning | `CarePlanLearner.swift` | At least 3 care events, last 7, median, ±1 day, ±30% baseline |
-| AI | `LocalPlantAIService.swift` | Gemini/OpenAI, stable baseline, water limits ±25%, stale proposals rejected |
+| AI | `LocalPlantAIService.swift` | Gemini/OpenAI, daily sensor and weather context, species safety and physical bounds, stale proposals rejected |
 | Backup | `MacCollectionTools.swift` | Envelope v1–v3, SHA256, base64 payloads and photos |
 | Sensors | `HomeAssistantSensors.swift` | Allowed classes, plant/room mapping, freshness and units |
 | Advanced engine | `CareEngine/*` | Separate port, kept in shadow mode until equivalence |

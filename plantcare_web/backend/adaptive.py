@@ -133,14 +133,28 @@ def saved_botanical(previous):
     return dict(wateringDays=previous['botanicalWateringDays'],wateringLabel='dalla scheda salvata',source=previous.get('botanicalSource') or 'Perenual',summary=previous.get('botanicalSummary'))
 
 
-async def fetch_climate(location):
+async def fetch_weather(location):
+    """Current conditions plus a seven-day forecast for the AI context."""
     async with httpx.AsyncClient(timeout=20) as client:
-        response = await client.get('https://api.open-meteo.com/v1/forecast',params=dict(latitude=location['latitude'],longitude=location['longitude'],current='temperature_2m,relative_humidity_2m',daily='temperature_2m_max,temperature_2m_min,precipitation_sum',forecast_days=7,timezone='auto'))
+        response = await client.get('https://api.open-meteo.com/v1/forecast',params=dict(latitude=location['latitude'],longitude=location['longitude'],current='temperature_2m,relative_humidity_2m,apparent_temperature',daily='temperature_2m_max,temperature_2m_min,precipitation_sum,relative_humidity_2m_mean',forecast_days=7,timezone='auto'))
         response.raise_for_status()
     data = response.json()
-    means = [(a+b)/2 for a,b in zip(data['daily']['temperature_2m_max'],data['daily']['temperature_2m_min'])]
+    current = data.get('current') or {}
+    daily = data.get('daily') or {}
+    highs = daily.get('temperature_2m_max') or []
+    lows = daily.get('temperature_2m_min') or []
+    rain = daily.get('precipitation_sum') or []
+    means = [(a+b)/2 for a,b in zip(highs,lows) if a is not None and b is not None]
+    valid_lows = [value for value in lows if value is not None]
+    valid_highs = [value for value in highs if value is not None]
+    valid_rain = [value for value in rain if value is not None]
+    return {'source':'open-meteo','fetchedAt':iso(now()),'latitude':location['latitude'],'longitude':location['longitude'],'currentTemperature':current.get('temperature_2m'),'currentHumidity':current.get('relative_humidity_2m'),'apparentTemperature':current.get('apparent_temperature'),'dailyMin':min(valid_lows) if valid_lows else None,'dailyMax':max(valid_highs) if valid_highs else None,'averageTemperature':sum(means)/len(means) if means else current.get('temperature_2m'),'relativeHumidity':current.get('relative_humidity_2m'),'precipitationNextWeek':sum(valid_rain) if valid_rain else 0,'daily':[{'date':d,'min':lo,'max':hi,'rain':r} for d,lo,hi,r in zip(daily.get('time') or [],lows,highs,rain)],'timezone':data.get('timezone')}
+
+
+async def fetch_climate(location):
+    weather = await fetch_weather(location)
     from .models import ClimateInput
-    return ClimateInput(averageTemperature=sum(means)/len(means) if means else data['current']['temperature_2m'],relativeHumidity=data['current']['relative_humidity_2m'],precipitationNextWeek=sum(data['daily']['precipitation_sum'])).model_dump()
+    return ClimateInput(averageTemperature=weather['averageTemperature'],relativeHumidity=weather.get('relativeHumidity') or 0,precipitationNextWeek=weather.get('precipitationNextWeek') or 0).model_dump()
 
 
 async def refresh_all(store, settings, force=False):

@@ -14,7 +14,7 @@ def advice_context_current(advice):
 
 
 def climate_context(plan):
-    """Saved plans are snapshots, never evidence of current weather."""
+    """Saved-plan climate is historical; current weather and sensors live in environment."""
     try:
         stamp = iso(parse(plan.get('generatedAt')))
     except (ValueError, TypeError, OverflowError):

@@ -159,6 +159,8 @@ async def create_plant(body:Plant):
     if product: value['fertilizerType']=product['name']
     if value['history'] or value.get('treatmentPlans'): raise HTTPException(422,'Usa il flusso di importazione per le cronologie esistenti.')
     if value.get('carePlanMode')=='Intelligente': value=await smart_plan_value(value)
+    if value.get('carePlanMode')=='AI' and value.get('adaptivePlan'):
+        value['adaptivePlan'].pop('careLearning',None)
     p,v=store.put('plants',value)
     return render_plant(p,v)
 @app.put('/api/plants/{plant_id}')
@@ -173,6 +175,8 @@ async def update_plant(plant_id:str,body:Plant,version:int=Query(ge=1)):
         if value['history']!=old['history']: raise HTTPException(422,'Modifica le cure dal diario.')
         if value.get('treatmentPlans')!=old.get('treatmentPlans'): raise HTTPException(422,'Modifica i cicli dalla sezione Trattamenti.')
         transitioning=value.get('carePlanMode')=='Intelligente' and old.get('carePlanMode')!='Intelligente'
+        if value.get('carePlanMode')=='AI' and old.get('carePlanMode')!='AI' and value.get('adaptivePlan'):
+            value['adaptivePlan'].pop('careLearning',None)
         previous=old.get('adaptivePlan') or {}
         if old.get('carePlanMode')=='Intelligente' and value.get('adaptivePlan'):
             if any(value.get(k)!=old.get(k) for k in ['wateringInterval','fertilizingInterval','inspectionInterval']):

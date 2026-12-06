@@ -90,7 +90,7 @@ In **Settings → Grower experience** you choose the global level:
 | Expert | 3 days |
 | Professional | 4 days |
 
-The profile is a **guardrail against human error**, not proof that every intervention is correct. Repeated signals allow larger steps up to the profile maximum; late gaps without postponement and conflicting signals do not accelerate learning. Several postponements in one cycle are not independent confirmations. Species safety minimums always take priority; Verdant learning retains its ±30% baseline bound (rounded to whole days), distinct from the AI percentages below.
+The profile is a **guardrail against human error**, not proof that every intervention is correct. Repeated signals allow larger steps up to the profile maximum; late gaps without postponement and conflicting signals do not accelerate learning. Several postponements in one cycle are not independent confirmations. Species safety minimums always take priority; Verdant learning retains its ±30% baseline bound (rounded to whole days), separate from the AI safety limits.
 
 Learning applies:
 
@@ -109,7 +109,7 @@ It does **not** apply to feeding: that is only realigned to the watering interva
 | Once a day | First scheduler cycle after local midnight, at most once per plant per day |
 | Completed watering | Immediate learning update |
 
-The automatic daily refresh runs only if the plant is in **Verdant** or **AI**, already has a plan and the plan has **weather enabled**. If “Use weather” is turned off in the Verdant editor, the plan is no longer recalculated automatically.
+The automatic **plan** refresh runs only if the plant is in **Verdant** or **AI**, already has a plan and the plan has **weather enabled**. If “Use weather” is turned off in the Verdant editor, the plan is no longer recalculated automatically. The AI analysis is independent: it fetches current weather and sensors on every run.
 
 If intervals are edited by hand, the plan becomes `Manual edit`: the refresh still updates season and climate metadata, but **no longer changes the chosen numbers**. An AI revision on a Verdant plan is preserved while its reason has evidence; for plants in AI mode the refresh always preserves the AI intervals.
 
@@ -121,21 +121,23 @@ The planner uses the **real position**, not the **Exposure** field (low/indirect
 
 - The daily analysis considers **only plants in AI mode**.
 - It runs once a day at `ai_update_time` (default **03:00**) or on demand with “Analyse now”.
-- The provider receives: current intervals, Verdant baseline, care rhythm, room, light, saved season and climate, **location**, **experience level**, recent care, the linked fertilizer product and pot data.
+- The provider receives: plant parameters, current and scheduled interval, **real watering frequency** (`realWatering`), grower experience and frequency preference, **temperature and humidity of the room read from the mapped sensor**, substrate moisture, light and EC, **fresh outdoor weather**, season and date, health, growth, treatments, notes, the previous AI proposal and the saved plan climate as history.
+- Every analysis fetches current weather and reads HA sensors. It does not depend on the plan's `weatherEnabled` flag or its calculation date. If a source is missing, the analysis still runs and fills `missingInputs`.
+- `realWatering` is computed fresh from history: last watering, days since, completed gaps, median and mean, next due date, honoured/pending/early postponements, early waterings and late gaps. It does not use the old `careLearning`, which is no longer updated in AI mode nor shown as the action reason.
+- `environment.sensor` contains room readings with `entityID`, value, unit, `measuredAt` and `ageMinutes`; `environment.outdoor` contains fresh weather with `fetchedAt`, current temperature/humidity, min/max and rain. `savedPlanClimate` is historical and must not be presented as current weather.
 - `careTiming` summarises, for water and feeding, observed gaps, intentional postponements with date, new date and note, and late gaps without a postponement. Each postponement includes the subsequent completion, if any, and its gap from the previous care event. `recentCare` preserves postponement status and target dates instead of making deferred events look completed. The prompt requires the reason to explain how honoured postponements affected the decision, including when no change is proposed.
 - `careTiming.water` also includes watering completed before recorded due dates, separately inferred early waterings in old history, and their dates, deadlines, notes and days early. The model must consider postponements as possible slower-drying signals and repeated early care as possible faster-drying signals, never as soil readings. Experience and consistency across cycles control prudence; experience alone is not evidence.
 - Proposals are validated:
   - they must declare sufficient evidence and a concrete reason;
-  - watering stays within the profile allowance around the Verdant baseline: **beginner ±15%, intermediate ±25%, expert ±35%, professional ±50%**. Species minimums always take priority. Integer bounds round inward and are sent in `wateringLimits`; the same bounds normalize output and are rechecked before applying proposals. Experience alone is not evidence;
-  - when a proposed interval is clamped, the reason includes the requested and accepted values and the profile limit;
+  - watering stays within the **species safety minimum** and the physical bounds (2–35 days, up to 60 for high water reserve). The old experience-based ±15/25/35/50% cap is gone: experience is context, not an automatic limit;
+  - when a proposed interval is clamped for safety, the reason includes the requested and accepted values and the species/physical limit;
   - feeding is aligned to a multiple of watering, with at least two cycles;
   - a proposal identical to the current intervals is discarded.
 - With `auto_apply_ai` off (the default), proposals **wait for approval** in “AI plan”. Applying them updates intervals and plan with an AI revision and a history entry.
 - For plants in AI mode the daily refresh **preserves** the AI intervals. An AI revision on a Verdant plan is preserved while its reason has evidence; without evidence the plan can return to the Verdant/learning baseline.
+- In AI mode `careLearning` stays visible only as **informational/not applied**, separate from the AI reason; it is not used as the watering action reason.
 
 The AI assistant in the plant card is separate: it answers a question and does not recalculate the plan.
-
-These percentages apply to daily AI analysis. They do not change the ±30% Verdant learning bound or unlock the fixed watering interval in the plant-card assistant.
 
 ## Operational engine (shadow / operational)
 

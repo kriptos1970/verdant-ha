@@ -156,6 +156,7 @@ export type Plant = {
     explanation: string;
     confidence: number;
     learnedIntervalDays: number;
+    observedIntervalDays?: number;
   };
 };
 export type Product = {
@@ -210,7 +211,30 @@ export type Settings = {
   sensorsConfigured: boolean;
   exposedEntities: string[];
   sensorStatus?: { error?: string; lastRun?: string };
-  aiStatus?: { summary: string; lastRun: string; notificationError?:string };
+  aiStatus?: {
+    summary: string;
+    lastRun: string;
+    notificationError?:string;
+    plants?: Array<{
+      plantID: string;
+      name: string;
+      temperature?: number | null;
+      temperatureEntity?: string | null;
+      humidity?: number | null;
+      humidityEntity?: string | null;
+      missingInputs?: string[];
+      weather?: {
+        fetchedAt?: string | null;
+        currentTemperature?: number | null;
+        currentHumidity?: number | null;
+        error?: string | null;
+      };
+    }>;
+    sources?: {
+      sensors?: { count?: number; error?: string | null };
+      weather?: Array<{ location?: string; fetchedAt?: string | null; error?: string | null }>;
+    };
+  };
   adaptiveStatus?: {lastRun:string;updated:number;errors:number};
   measurementRetentionDays: number;
   careEngineMode?: "shadow" | "active";

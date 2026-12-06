@@ -10,7 +10,7 @@ Riferimento autorevole: codice Swift, non README storico. Non sono stati modific
 | Archivio/cure | Models.swift, PlantStore.swift | SQLite centrale; eventi con tombstone per proiezione corretta |
 | Pianificazione | PlantCareStateReducer, PlantCareScheduleProjector | Data locale, allineamento concime, rinvii autorevoli |
 | Apprendimento | CarePlanLearner.swift | ≥3 cure, ultime 7, mediana, ±1 giorno, baseline ±30% |
-| AI | LocalPlantAIService.swift | Gemini/OpenAI, baseline stabile, limiti acqua ±25%, proposte obsolete rifiutate |
+| AI | LocalPlantAIService.swift | Gemini/OpenAI, contesto giornaliero con sensori e meteo, sicurezza specie e limiti fisici, proposte obsolete rifiutate |
 | Backup | MacCollectionTools.swift | Envelope v1–v3, SHA256 dei byte payload, dati base64 e fotografie |
 | Sensori | HomeAssistantSensors.swift | Classi ammesse, mapping pianta/stanza, freschezza/unità |
 | Motore avanzato | CareEngine/* | Porting separato, mantenere shadow fino a equivalenza |

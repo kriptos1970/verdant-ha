@@ -4,6 +4,15 @@ User-facing English notes for GitHub releases. The script `scripts/release_notes
 uses the section that matches the add-on version; when a version is missing here it
 falls back to the Italian entry in [`CHANGELOG.md`](CHANGELOG.md).
 
+# 1.2.0 — complete daily AI context
+
+- **AI analysis with live data**: every day the provider receives temperature and humidity from the sensor mapped to the plant or room, substrate moisture, light, EC, current outdoor weather and forecast, real watering frequency (last care, days since, gaps, median, mean, next due date, postponements and early care), grower experience, frequency preference, health, growth, treatments and notes. The saved plan climate is history only.
+- **No lock for stale plans or disabled weather**: the analysis runs even when the plan is old or `weatherEnabled` is false; if a source is missing it continues with the available data and fills `missingInputs`.
+- **More autonomous AI**: the daily ±15/25/35/50% experience cap is removed. The species safety minimum and physical bounds remain; experience is a prudence signal, not an automatic limit.
+- **No more misleading learning message**: in AI mode `careLearning` is not used as the watering reason. The Verdant card stays visible as informational and not applied, separate from the AI reason.
+- **AI panel**: shows the submitted data (sensor, weather, missing inputs) next to the proposal and reason.
+- Checks: 289 backend tests, 61 browser tests, 1,255 aligned i18n keys and frontend build.
+
 # 1.1.3 — adjustable text size
 
 - **Appearance**: **Settings → Appearance → Text size** offers five levels from 90% to 150%, a preview, immediate application and a reset to normal size.

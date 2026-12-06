@@ -1,4 +1,13 @@
-# Stato dell’incremento 1.1.4
+# Stato dell’incremento 1.2.0
+
+## Release 1.2.0
+
+- **Contesto AI completo**: l’analisi giornaliera riceve sensore di temperatura/umidità della pianta o stanza, umidità del substrato, luce, EC, meteo esterno aggiornato, frequenza reale delle annaffiature, esperienza del coltivatore, preferenza di frequenza, salute, crescita, trattamenti e note. Il clima del piano resta storico.
+- **Nessun gate sull’interrogazione**: l’analisi parte con piano vecchio o `weatherEnabled=false`; se sensore o meteo mancano, prosegue e segnala `missingInputs`.
+- **AI più autonoma**: rimosso il tetto ±15/25/35/50%; restano la soglia della specie e i limiti fisici. L’esperienza è contesto, non limite automatico.
+- **Messaggio appreso**: in AI `careLearning` non è più il motivo dell’annaffiatura; la scheda Verdant resta informativa e separata dalla reason AI.
+- **Pannello AI**: mostra i dati inviati e i dati mancanti.
+- Verifiche locali: 289 test backend, 61 test browser, 1.255 chiavi i18n allineate e build frontend.
 
 ## Patch 1.1.4
 

@@ -90,7 +90,7 @@ In **Impostazioni → Esperienza del coltivatore** si sceglie il livello globale
 | Esperto | 3 giorni |
 | Professionista | 4 giorni |
 
-Il profilo è un **guardrail contro gli errori umani**, non una prova della correttezza di ogni intervento. I segnali ripetuti permettono passi più ampi entro il massimo del profilo; ritardi senza rinvio e segnali contraddittori non accelerano l’apprendimento. Più rinvii nello stesso ciclo non valgono come più conferme indipendenti. Le soglie minime della specie prevalgono sempre; il limite di riferimento dell’apprendimento Verdant resta ±30% (con arrotondamento ai giorni interi), distinto dalle percentuali AI sotto.
+Il profilo è un **guardrail contro gli errori umani**, non una prova della correttezza di ogni intervento. I segnali ripetuti permettono passi più ampi entro il massimo del profilo; ritardi senza rinvio e segnali contraddittori non accelerano l’apprendimento. Più rinvii nello stesso ciclo non valgono come più conferme indipendenti. Le soglie minime della specie prevalgono sempre; il limite di riferimento dell’apprendimento Verdant resta ±30% (con arrotondamento ai giorni interi), separato dai limiti di sicurezza AI.
 
 L’apprendimento si applica:
 
@@ -109,7 +109,7 @@ Non si applica alla **concimazione**: viene solo riallineata all’intervallo d�
 | Una volta al giorno | Primo ciclo dello scheduler dopo la mezzanotte locale, al massimo una volta per pianta al giorno |
 | Annaffiatura completata | Aggiornamento immediato dell’apprendimento |
 
-Il refresh automatico giornaliero avviene solo se la pianta è in **Verdant** o **AI**, ha già un piano e il piano ha il **meteo attivo**. Se nell’editor Verdant si disattiva “Usa il meteo”, il piano non viene più ricalcolato da solo.
+Il refresh automatico del **piano** Verdant avviene solo se la pianta è in **Verdant** o **AI**, ha già un piano e il piano ha il **meteo attivo**. Se nell’editor Verdant si disattiva “Usa il meteo”, il piano non viene più ricalcolato da solo. L’analisi AI, invece, scarica il meteo corrente e legge i sensori a ogni interrogazione: non dipende da `weatherEnabled` né dal piano salvato.
 
 Se gli intervalli vengono modificati a mano, il piano passa a `Modifica manuale`: il refresh continua ad aggiornare stagione e clima, ma **non tocca più i numeri scelti**. Una revisione AI su un piano Verdant viene conservata finché la motivazione ha evidenza; per le piante in modalità AI il refresh conserva comunque gli intervalli AI.
 
@@ -121,21 +121,23 @@ Il pianificatore usa **Posizione reale**, non il campo **Esposizione** (Luce bas
 
 - L’analisi giornaliera considera **solo le piante in modalità AI**.
 - Parte una volta al giorno all’orario `ai_update_time` (predefinito **03:00**) oppure su richiesta con “Analizza ora”.
-- Il provider riceve: intervalli correnti, base Verdant, ritmo delle cure scelto, ambiente, luce, stagione e clima salvato, **località**, **livello di esperienza**, ultime cure, prodotto fertilizzante e dati del vaso.
+- Il provider riceve: parametri della pianta, intervallo corrente e programmato, **frequenza reale** di annaffiatura (`realWatering`), esperienza del coltivatore e preferenza di frequenza, **temperature e umidità del luogo lette dal sensore** associato alla pianta o alla stanza, umidità del substrato, luce ed EC, **meteo esterno aggiornato**, stagione e data, salute, crescita, trattamenti, note, proposta AI precedente e clima salvato come storico.
+- L’analisi scarica ogni giorno il meteo corrente e legge i sensori HA; non dipende dal flag `weatherEnabled` del piano né dalla data di calcolo del piano. Se una fonte manca, l’analisi parte comunque e valorizza `missingInputs`.
+- `realWatering` è calcolato fresco dalla cronologia: ultima annaffiatura, giorni trascorsi, gap completati, mediana e media, prossima scadenza, rinvii onorati/pending/anticipati, annaffiature anticipate e ritardi. Non usa il vecchio `careLearning`, che in modalità AI non viene più aggiornato né mostrato come motivo dell’azione.
+- `environment.sensor` contiene le letture del luogo con `entityID`, valore, unità, `measuredAt` e `ageMinutes`; `environment.outdoor` contiene il meteo esterno con `fetchedAt`, temperatura/umidità correnti, min/max e pioggia. `savedPlanClimate` resta etichettato come storico e non va presentato come meteo attuale.
 - `careTiming` riassume, per acqua e concime, gli intervalli osservati, i rinvii intenzionali con data, nuova data e nota, e i ritardi senza rinvio. Ogni rinvio include l’eventuale completamento successivo e l’intervallo dalla cura precedente; `recentCare` conserva stato e destinazione dei rinvii invece di farli sembrare cure eseguite. Il prompt richiede di esplicitare nella motivazione il peso dei rinvii onorati, anche quando non cambia la frequenza.
 - `careTiming.water` include inoltre le annaffiature anticipate rispetto alla scadenza registrata, gli anticipi solo stimati per lo storico e il dettaglio di date, scadenze, note e giorni di anticipo. Il modello deve valutare rinvii come possibili segnali di asciugatura lenta e anticipi ripetuti come possibili segnali di asciugatura rapida, non come letture del substrato. Esperienza e coerenza dei cicli regolano la prudenza; l’esperienza da sola non giustifica variazioni.
 - Le proposte sono validate:
   - devono dichiarare sufficiente evidenza e una motivazione concreta;
-  - l’annaffiatura resta entro lo scostamento della base Verdant consentito dal profilo: **principiante ±15%, intermedio ±25%, esperto ±35%, professionista ±50%**. Le soglie minime della specie prevalgono sempre. I limiti in giorni interi sono arrotondati verso l’interno e inviati al provider in `wateringLimits`; gli stessi limiti correggono l’output e sono ricontrollati prima dell’applicazione. Un profilo più esperto non sostituisce l’evidenza;
-  - se il valore AI viene corretto dal limite, la motivazione mostra valore richiesto, accettato e limite del profilo;
+  - l’annaffiatura resta entro la **soglia di sicurezza della specie** e i limiti fisici (2–35 giorni, fino a 60 per l’alta riserva idrica). Non c’è più il tetto percentuale ±15/25/35/50% legato all’esperienza: l’esperienza è un dato di contesto, non un vincolo automatico;
+  - se il valore AI viene corretto per sicurezza, la motivazione mostra valore richiesto, accettato e limite della specie/fisico;
   - la concimazione viene allineata a un multiplo dell’annaffiatura, con almeno due cicli;
   - una proposta uguale agli intervalli correnti viene scartata.
 - Con `auto_apply_ai` disattivato (comportamento predefinito), le proposte **aspettano l’approvazione** in “Piano AI”. Applicandole, gli intervalli e il piano vengono aggiornati con revisione AI e una voce in cronologia.
 - Per le piante in modalità AI il refresh giornaliero **conserva** gli intervalli AI. Una revisione AI su un piano Verdant viene conservata finché la motivazione ha evidenza; senza evidenza il piano può tornare alla base Verdant/apprendimento.
+- In modalità AI il confronto `careLearning` resta visibile solo come **informativo/non applicato**, separato dalla reason AI; non viene usato come motivo dell’annaffiatura.
 
 L’assistente AI della scheda pianta è separato: risponde a una domanda e non ricalcola il piano.
-
-Queste percentuali riguardano l’analisi AI giornaliera, non modificano il limite ±30% dell’apprendimento Verdant né sbloccano l’intervallo vincolante dell’assistente della scheda.
 
 ## Motore operativo (shadow / operativo)
 
@@ -188,7 +190,7 @@ La **località predefinita** non è un’opzione dell’add-on: si imposta in **
 ## Limiti attuali
 
 - L’apprendimento usa un passo adattivo limitato dal profilo scelto; il profilo non cambia le soglie di sicurezza né il limite ±30%.
-- L’analisi AI riceve località, rinvii e ritardi come contesto, ma non applica automaticamente il piano: le proposte attendono approvazione, salvo `auto_apply_ai`.
+- L’analisi AI riceve località, frequenza reale, rinvii, ritardi, sensori e meteo aggiornato; le proposte attendono approvazione, salvo `auto_apply_ai`.
 - Il pianificatore usa la Posizione reale, non il campo Esposizione.
 - La modalità Manuale non è stagionale e non usa il meteo.
 - Il motore operativo richiede sensori configurati e la modalità operativa; senza misure fresche non fa nulla.

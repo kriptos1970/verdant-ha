@@ -6,27 +6,21 @@ from plantcare_web.backend.storage import Store
 from plantcare_web.backend.storage import Conflict
 from plantcare_web.backend.settings import Settings
 from plantcare_web.backend.models import Plant
-from plantcare_web.backend.domain import feed_days, accepted_water
+from plantcare_web.backend.domain import feed_days, safe_water
 
 
-@pytest.mark.parametrize('experience,low,high', [
-    ('principiante', 17, 23), ('intermedio', 15, 25),
-    ('esperto', 13, 27), ('professionista', 10, 30),
-    ('unknown', 15, 25),
-])
-def test_ai_water_limits_follow_experience(experience, low, high):
-    assert accepted_water(1, 20, 1, experience) == low
-    assert accepted_water(999, 20, 1, experience) == high
-    assert accepted_water(1, 7, 30, experience) == 30
+def test_ai_safety_limits_ignore_experience():
+    plant = Plant(name='Pothos', carePlanMode='AI', wateringInterval=9).model_dump()
+    assert safe_water(plant, 1) == 2
+    assert safe_water(plant, 999) == 35
+    succulent = Plant(name='Echeveria', species='Echeveria agavoides', category='Succulenta', light='Luce bassa', carePlanMode='AI', wateringInterval=30).model_dump()
+    assert safe_water(succulent, 1) >= 30
 
 
-@pytest.mark.parametrize('experience,percent,maximum', [
-    ('principiante', 15, 6), ('intermedio', 25, 7),
-    ('esperto', 35, 8), ('professionista', 50, 9),
-])
-def test_daily_prompt_and_output_share_experience_limits(tmp_path, monkeypatch, experience, percent, maximum):
+@pytest.mark.parametrize('experience', ['principiante', 'intermedio', 'esperto', 'professionista'])
+def test_daily_prompt_passes_live_context_and_safety_bounds(tmp_path, monkeypatch, experience):
     store = Store(tmp_path)
-    plant = Plant(name='Pothos', carePlanMode='AI', wateringInterval=6).model_dump()
+    plant = Plant(name='Pothos', carePlanMode='AI', wateringInterval=9).model_dump()
     store.put('plants', plant)
     store.set_state('preferences', {'experience': experience})
 
@@ -34,23 +28,21 @@ def test_daily_prompt_and_output_share_experience_limits(tmp_path, monkeypatch, 
         import json
         context = json.loads(prompt.split('PIANTE\n', 1)[1].split('\nData della richiesta:', 1)[0])[0]
         assert context['experienceLevel'] == experience
-        assert context['wateringLimits']['maxDeviationPercent'] == percent
-        assert context['wateringLimits']['maximumDays'] == maximum
-        assert 'limite del 25%' not in prompt
+        assert context['grower']['experience'] == experience
+        assert 'realWatering' in context and 'environment' in context and 'missingInputs' in context
+        assert 'safetyLimits' in context and 'wateringLimits' not in context
+        assert 'environment.sensor' in prompt and 'savedPlanClimate' in prompt
         assert 'rinvii onorati' in prompt and 'reason' in prompt
         return {'summary': 'Revisione', 'plants': [{
-            'plantID': plant['id'], 'wateringDays': 9, 'fertilizingDays': 18,
-            'hasSufficientEvidence': True, 'reason': 'Due rinvii onorati indicano che gli intervalli attuali sono troppo brevi: nove giorni osservati.',
+            'plantID': plant['id'], 'wateringDays': 20, 'fertilizingDays': 40,
+            'hasSufficientEvidence': True, 'reason': 'Il sensore e la frequenza reale sostengono un intervallo più lungo.',
         }]}
 
     monkeypatch.setattr(ai, 'complete', complete)
     asyncio.run(ai.analyze(store, Settings()))
     proposal, _ = store.get('proposals', plant['id'])
-    assert proposal['proposedWateringDays'] == maximum
-    assert proposal['proposedFertilizingDays'] >= 2 * maximum
-    if maximum != 9:
-        assert '9' in proposal['reason'] and str(maximum) in proposal['reason']
-        assert f'{percent}%' in proposal['reason']
+    assert proposal['proposedWateringDays'] == 20
+    assert proposal['proposedFertilizingDays'] >= 2 * 20
 
 
 def test_recent_care_and_timing_keep_postponement_evidence():
@@ -75,22 +67,19 @@ def test_recent_care_and_timing_keep_postponement_evidence():
     assert 'completata: 2026-11-10, intervallo: 9 giorni' in text
 
 
-def test_changed_profile_rejects_out_of_bounds_pending_proposal(tmp_path):
+def test_apply_clamps_only_for_species_and_physical_limits(tmp_path):
     store = Store(tmp_path)
     plant = Plant(name='Pothos', carePlanMode='AI', wateringInterval=6).model_dump()
     store.put('plants', plant)
     store.put('proposals', {
-        'id': plant['id'], 'expectedVersion': 1, 'proposedWateringDays': 9,
-        'proposedFertilizingDays': 18, 'reason': 'Rinvii onorati', 'provider': 'test',
+        'id': plant['id'], 'expectedVersion': 1, 'proposedWateringDays': 60,
+        'proposedFertilizingDays': 120, 'reason': 'Rinvii onorati', 'provider': 'test',
     })
     store.set_state('preferences', {'experience': 'intermedio'})
-    with pytest.raises(Conflict, match='profilo attuale'):
-        ai.apply(store, plant['id'])
-    assert store.get('plants', plant['id'])[0]['wateringInterval'] == 6
-    store.set_state('preferences', {'experience': 'professionista'})
     saved, _ = ai.apply(store, plant['id'])
-    assert saved['wateringInterval'] == 9
-    assert saved['fertilizingInterval'] == 18
+    assert saved['wateringInterval'] == 35
+    assert saved['fertilizingInterval'] >= 70
+    assert 'Correzione di sicurezza' in saved['history'][-1]['note']
 
 
 def test_profile_change_during_analysis_preserves_existing_proposal(tmp_path, monkeypatch):
@@ -216,12 +205,69 @@ def test_care_timing_distinguishes_postponements_and_delays():
 
 
 def test_daily_context_includes_location_and_timing():
-    plant={'id':'P2','name':'Test','species':'Monstera','category':'Tropicale','room':'Salotto','light':'Luce indiretta','wateringInterval':7,'fertilizingInterval':21,'lastWatered':'2026-11-01T12:00:00Z','history':[],'adaptivePlan':{'locationName':'Roma'}}
+    plant={'id':'P2','name':'Test','species':'Monstera','category':'Tropicale','room':'Salotto','light':'Luce indiretta','wateringInterval':7,'fertilizingInterval':21,'lastWatered':'2026-11-01T12:00:00Z','acquiredOn':'2026-01-01T12:00:00Z','history':[],'adaptivePlan':{'locationName':'Roma'}}
     item=ai.daily_context(plant,[],{'name':'Italia'},'Europe/Rome','esperto')
     assert item['locationName']=='Roma'
     assert item['experienceLevel']=='esperto'
+    assert item['grower']['experience']=='esperto'
+    assert item['realWatering']['completedWaterings']==0
+    assert item['safetyLimits']=={'minimumDays':1,'maximumDays':35}
     assert item['careTiming']['water']['postponements']==[]
     assert 'recentCompletedGapsDays' in item['careTiming']['water']
+
+
+def test_daily_context_carries_live_sensor_weather_and_real_frequency():
+    plant={'id':'P3','name':'Pothos','species':'Epipremnum aureum','category':'Tropicale','room':'Pianerottolo','light':'Luce indiretta','wateringInterval':9,'fertilizingInterval':18,'lastWatered':'2026-11-20T12:00:00Z','acquiredOn':'2026-09-08T12:00:00Z','history':[
+        {'kind':'water','date':'2026-11-01T12:00:00Z','status':'completed'},
+        {'kind':'water','date':'2026-11-10T12:00:00Z','status':'completed'},
+        {'kind':'water','date':'2026-11-20T12:00:00Z','status':'completed'},
+    ],'adaptivePlan':{'locationName':'Lecce','latitude':40.35,'longitude':18.17,'generatedAt':'2026-09-20T10:00:00Z','seasonName':'Crescita attiva','averageTemperature':22.3,'relativeHumidity':71,'precipitationNextWeek':2.3,'placement':'Ombra','revisionSource':'AI','revisionReason':'Piano precedente'}}
+    mappings=[{'entityID':'sensor.temp','plantID':'P3'},{'entityID':'sensor.hum','room':'Pianerottolo'}]
+    readings=[
+        {'entityID':'sensor.temp','name':'Temperatura','kind':'temperature','value':18.5,'unit':'°C','updatedAt':'2026-12-06T12:00:00Z'},
+        {'entityID':'sensor.hum','name':'Umidità','kind':'humidity','value':62,'unit':'%','updatedAt':'2026-12-06T12:00:00Z'},
+    ]
+    weather={'source':'open-meteo','fetchedAt':'2026-12-06T12:00:00Z','currentTemperature':10,'currentHumidity':78,'dailyMin':3,'dailyMax':13}
+    environment=ai.environment_context(plant,plant['adaptivePlan'],weather,readings,mappings,[],None)
+    item=ai.daily_context(plant,[],{'name':'Italia'},'Europe/Rome','intermedio',environment)
+    assert item['environment']['sensor']['temperature']['value']==18.5
+    assert item['environment']['sensor']['humidity']['value']==62
+    assert item['environment']['outdoor']['currentTemperature']==10
+    assert item['realWatering']['completedWaterings']==3
+    assert item['realWatering']['medianGapDays']==10
+    assert item['realWatering']['scheduledIntervalDays']==9
+    assert item['grower']['experience']=='intermedio'
+    assert item['missingInputs']==[]
+    assert item['savedPlanClimate']['season']=='Crescita attiva'
+
+
+def test_environment_context_marks_missing_sensor_and_weather():
+    plant={'id':'P4','name':'Test','species':'Monstera','category':'Tropicale','room':'Salotto','light':'Luce indiretta','wateringInterval':7}
+    environment=ai.environment_context(plant,{}, {'error':'Meteo non disponibile'}, [], [], [], 'HA non raggiungibile')
+    assert 'temperatureSensor' in environment['missingInputs']
+    assert 'humiditySensor' in environment['missingInputs']
+    assert 'outdoorWeather' in environment['missingInputs']
+    assert 'sensorSource' in environment['missingInputs']
+
+
+def test_analyze_continues_when_sensor_and_weather_sources_fail(tmp_path, monkeypatch):
+    from plantcare_web.backend import services, adaptive
+    store=Store(tmp_path)
+    p=Plant(name='Pothos',carePlanMode='AI',wateringInterval=9).model_dump()
+    p['adaptivePlan']={'locationName':'Lecce','latitude':40.35,'longitude':18.17}
+    store.put('plants',p)
+    async def fail_sensors(settings): raise RuntimeError('HA down')
+    async def fail_weather(location): raise RuntimeError('Open-Meteo down')
+    monkeypatch.setattr(services,'sensors',fail_sensors)
+    monkeypatch.setattr(adaptive,'fetch_weather',fail_weather)
+    async def complete(*args):
+        return {'summary':'Analisi','plants':[{'plantID':p['id'],'wateringDays':10,'fertilizingDays':20,'hasSufficientEvidence':True,'reason':'Dati disponibili nonostante i sensori mancanti.'}]}
+    monkeypatch.setattr(ai,'complete',complete)
+    status=asyncio.run(ai.analyze(store,Settings()))
+    assert status['sources']['sensors']['error']=='HA down'
+    assert status['sources']['weather'][0]['error']=='Open-Meteo down'
+    assert 'sensorSource' in status['plants'][0]['missingInputs']
+    assert 'outdoorWeather' in status['plants'][0]['missingInputs']
 
 
 def test_advice_uses_native_instructions_and_no_unresolved_placeholders(tmp_path,monkeypatch):

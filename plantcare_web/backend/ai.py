@@ -3,12 +3,13 @@ import copy
 import hashlib
 import json
 import re
+from datetime import timedelta
 from pathlib import Path
 from uuid import uuid4
 import httpx
 from zoneinfo import ZoneInfo
 from .care_kinds import canonical_kind, legacy_kind
-from .domain import active_history, parse, stable_water, minimum_water, accepted_water, ai_watering_limits, early_watering_evidence, feed_days, evidence, iso, now, normalize_experience
+from .domain import active_history, parse, stable_water, minimum_water, safe_water, early_watering_evidence, feed_days, evidence, iso, now, normalize_experience, schedule, swift_round
 from .storage import Conflict
 from .ai_support import effective_settings, advice_values, climate_context, ADVICE_CONTEXT_VERSION
 
@@ -124,41 +125,165 @@ def care_timing_text(plant,zone='Europe/Rome',language='it'):
         return text
     return line('water','Annaffiatura' if language!='en' else 'Watering')+' '+line('fertilize','Concimazione' if language!='en' else 'Feeding')
 
-def daily_context(plant,products,location=None,zone='Europe/Rome',experience='intermedio'):
-    water=stable_water(plant)
-    item={'plantID':plant['id'],'name':plant['name'],'species':plant['species'],'category':plant['category'],'wateringProfile':'Succulenta' if plant['category']=='Succulenta' else 'Alta riserva idrica' if minimum_water(plant)>1 else 'Standard','room':plant['room'],'light':plant['light'],'wateringDaysCurrent':plant['wateringInterval'],'wateringDaysVerdantBaseline':water,'careFrequencyPreference':plant.get('careFrequencyPreference') or 'Normale','fertilizingDaysVerdantBaseline':stable_feed(plant,water),'fertilizingDaysCurrent':plant.get('fertilizingInterval'),'fertilizerProductLinked':bool(plant.get('fertilizerProductID')),'lastWatered':plant['lastWatered'],'potDiameterCM':plant.get('potDiameterCM'),'potMaterial':plant.get('potMaterial') or 'non indicato','drainage':plant.get('potHasDrainage')}
+def _median(values):
+    values=sorted(values)
+    if not values: return None
+    middle=len(values)//2
+    return values[middle] if len(values)%2 else swift_round((values[middle-1]+values[middle])/2)
+
+
+def real_watering_context(plant,zone='Europe/Rome'):
+    """Fresh observed cadence; the stored careLearning is historical and may be stale."""
+    tz=ZoneInfo(zone)
+    events=[e for e in active_history(plant) if e['kind']=='water']
+    completed=[e for e in events if e.get('status')!='postponed']
+    dates=sorted({parse(e['date']).astimezone(tz).date() for e in completed})
+    gaps=[(b-a).days for a,b in zip(dates,dates[1:]) if (b-a).days>0][-14:]
+    timing=care_timing(plant,zone)['water']
+    last_event=max(completed,key=lambda e:parse(e['date']),default=None)
+    last_date=parse(last_event['date']).astimezone(tz).date() if last_event else None
+    try:due=next((a['dueDate'] for a in schedule(plant,zone) if a['kind']=='water'),None)
+    except (KeyError,ValueError):due=None
+    return {'scheduledIntervalDays':plant['wateringInterval'],'currentIntervalDays':plant['wateringInterval'],'verdantBaselineDays':stable_water(plant),'frequencyPreference':plant.get('careFrequencyPreference') or 'Normale','lastCompletedWatering':last_event['date'] if last_event else (plant.get('lastWatered') or None),'daysSinceLastWatering':(now().astimezone(tz).date()-last_date).days if last_date else None,'nextDueDate':due,'completedWaterings':len(dates),'completedGapsDays':gaps,'medianGapDays':_median(gaps),'meanGapDays':swift_round(sum(gaps)/len(gaps)) if gaps else None,'honouredPostponements':timing['honoredPostponements'],'pendingPostponements':timing['pendingPostponements'],'earlyPostponements':timing['earlyPostponements'],'honoredCycles':timing['honoredCycles'],'earlyCycles':timing['earlyCycles'],'earlyWaterings':timing['earlyWaterings'],'inferredEarlyWaterings':timing['inferredEarlyWaterings'],'lateGapsWithoutPostponement':timing['lateGapsWithoutPostponement'],'postponements':timing['postponements']}
+
+
+def plant_state_context(plant):
+    health=sorted([e for e in active_history(plant) if e.get('health')],key=lambda e:parse(e['date']),reverse=True)[:5]
+    growth=sorted(plant.get('growthEntries') or [],key=lambda e:e.get('date',''),reverse=True)[:5]
+    return {'notes':str(plant.get('notes') or '')[:2000],'health':[{'date':e['date'],'state':e.get('health'),'note':str(e.get('note') or '')[:300]} for e in health],'growth':[{'date':e.get('date'),'health':e.get('health'),'heightCM':e.get('heightCM'),'note':str(e.get('note') or '')[:300]} for e in growth],'treatments':[{'productName':p.get('productName'),'totalApplications':p.get('totalApplications'),'endDate':p.get('endDate'),'status':p.get('status')} for p in plant.get('treatmentPlans') or []]}
+
+
+def sensor_context(plant,mappings,readings,measurements=()):
+    mapped=[]
+    for reading in readings:
+        for mapping in mappings:
+            if mapping.get('entityID')!=reading.get('entityID'): continue
+            if mapping.get('plantID')==plant['id'] or (not mapping.get('plantID') and mapping.get('room')==plant.get('room')):
+                mapped.append(reading);break
+    sensor={}
+    for reading in mapped:
+        if not reading.get('kind'):continue
+        item={'entityID':reading.get('entityID'),'name':reading.get('name'),'value':reading.get('value'),'unit':reading.get('unit'),'measuredAt':reading.get('updatedAt'),'source':'homeAssistant'}
+        if reading.get('updatedAt'):
+            try:item['ageMinutes']=max(0,swift_round((now()-parse(reading['updatedAt'])).total_seconds()/60))
+            except (ValueError,TypeError):pass
+        sensor.setdefault(reading.get('kind'),[]).append(item)
+    for kind,values in list(sensor.items()):
+        if len(values)==1:sensor[kind]=values[0]
+    summary={}
+    for row in measurements:
+        kind=row.get('kind');value=row.get('value')
+        if kind not in {'temperature','humidity','moisture','illuminance','conductivity'} or value is None:continue
+        entry=summary.setdefault(kind,{'min':value,'max':value,'latest':value,'latestAt':row.get('measured_at')})
+        entry['min']=min(entry['min'],value);entry['max']=max(entry['max'],value)
+        if (row.get('measured_at') or '')>(entry.get('latestAt') or ''):entry['latest']=value;entry['latestAt']=row.get('measured_at')
+    if summary:sensor['last24h']=summary
+    mapped_ids={m.get('entityID') for m in mappings if m.get('plantID')==plant['id'] or (not m.get('plantID') and m.get('room')==plant.get('room'))}
+    reading_ids={r.get('entityID') for r in readings}
+    missing=[]
+    if not sensor.get('temperature'):missing.append('temperatureSensor')
+    if not sensor.get('humidity'):missing.append('humiditySensor')
+    for entity in sorted(mapped_ids-reading_ids):missing.append('sensor:'+str(entity))
+    return {'sensor':sensor,'missingInputs':missing}
+
+
+def environment_context(plant,plan,weather,readings,mappings,measurements,sensor_error=None):
+    sensors=sensor_context(plant,mappings,readings,measurements)
+    missing=list(sensors['missingInputs'])
+    outdoor=weather or {'error':'Meteo non disponibile'}
+    if outdoor.get('error'):missing.append('outdoorWeather')
+    if sensor_error:missing.append('sensorSource')
+    latitude=plan.get('latitude')
+    return {'sensor':sensors['sensor'],'outdoor':outdoor,'currentDate':iso(now()),'month':now().month,'hemisphere':'north' if latitude is None or latitude>=0 else 'south','missingInputs':sorted(set(missing)),'sensorError':sensor_error}
+
+
+def _reading_value(sensor,kind):
+    value=sensor.get(kind)
+    if isinstance(value,list):value=value[0] if value else None
+    return value if isinstance(value,dict) else {}
+
+
+def _status_plant(plant,environment):
+    temperature=_reading_value(environment.get('sensor') or {},'temperature')
+    humidity=_reading_value(environment.get('sensor') or {},'humidity')
+    weather=environment.get('outdoor') or {}
+    return {'plantID':plant['id'],'name':plant['name'],'temperature':temperature.get('value'),'temperatureEntity':temperature.get('entityID'),'humidity':humidity.get('value'),'humidityEntity':humidity.get('entityID'),'missingInputs':environment.get('missingInputs',[]),'weather':{'fetchedAt':weather.get('fetchedAt'),'currentTemperature':weather.get('currentTemperature'),'currentHumidity':weather.get('currentHumidity'),'error':weather.get('error')}}
+
+
+def daily_context(plant,products,location=None,zone='Europe/Rome',experience='intermedio',environment=None):
+    water=stable_water(plant);plan=plant.get('adaptivePlan') or {};env=copy.deepcopy(environment or {})
+    item={'plantID':plant['id'],'name':plant['name'],'species':plant['species'],'category':plant['category'],'wateringProfile':'Succulenta' if plant['category']=='Succulenta' else 'Alta riserva idrica' if minimum_water(plant)>1 else 'Standard','room':plant['room'],'light':plant['light'],'wateringDaysCurrent':plant['wateringInterval'],'wateringDaysVerdantBaseline':water,'careFrequencyPreference':plant.get('careFrequencyPreference') or 'Normale','fertilizingDaysVerdantBaseline':stable_feed(plant,water),'fertilizingDaysCurrent':plant.get('fertilizingInterval'),'fertilizerProductLinked':bool(plant.get('fertilizerProductID')),'lastWatered':plant.get('lastWatered'),'potDiameterCM':plant.get('potDiameterCM'),'potMaterial':plant.get('potMaterial') or 'non indicato','drainage':plant.get('potHasDrainage')}
     product=next((p for p in products if p['id']==plant.get('fertilizerProductID')),None)
     if product:
         item.update(fertilizerProduct=product['name'],fertilizerManufacturerDays=product.get('applicationIntervalDays'))
-    plan=plant.get('adaptivePlan') or {}
     item['locationName']=plan.get('locationName') or (location or {}).get('name') or 'Località non indicata'
     item['experienceLevel']=normalize_experience(experience)
-    item['wateringLimits']=ai_watering_limits(water,minimum_water(plant),experience)
+    item['grower']={'experience':item['experienceLevel'],'frequencyPreference':item['careFrequencyPreference']}
+    item['realWatering']=real_watering_context(plant,zone)
+    item['health']=plant_state_context(plant)
+    item['environment']=env
+    item['missingInputs']=env.get('missingInputs',[])
+    item['safetyLimits']={'minimumDays':minimum_water(plant),'maximumDays':60 if minimum_water(plant)>1 else 35}
+    item['savedPlanClimate']={'source':'saved-plan','generatedAt':plan.get('generatedAt'),'season':plan.get('seasonName'),'temperature':plan.get('averageTemperature'),'humidity':plan.get('relativeHumidity'),'rainNext7DaysMM':plan.get('precipitationNextWeek'),'placement':plan.get('placement')} if plan else None
+    item['previousAI']={'revisionSource':plan.get('revisionSource'),'revisionReason':plan.get('revisionReason'),'revisedAt':plan.get('revisedAt'),'wateringDays':plan.get('wateringDays')} if plan else None
     item['recentCare']=[
         {'kind':legacy_kind(e['kind']),'date':e['date'],'status':e.get('status') or 'completed',
          **({'wateringDueDate':e['wateringDueDate']} if e.get('wateringDueDate') else {}),
          **({'postponedUntil':e.get('postponedUntil'),'note':str(e.get('note') or '')[:300]} if e.get('status')=='postponed' else {})}
-        for e in sorted(active_history(plant),key=lambda e:e['date'],reverse=True)[:6]
+        for e in sorted(active_history(plant),key=lambda e:e['date'],reverse=True)[:12]
     ]
     item['careTiming']=care_timing(plant,zone)
-    for dest,source in [('season','seasonName'),('temperatureC','averageTemperature'),('humidityPercent','relativeHumidity'),('rainNext7DaysMM','precipitationNextWeek'),('placement','placement')]:
-        if source in plan: item[dest]=plan[source]
-    if plan: item['climateContext']=climate_context(plan)
     return item
 
 async def analyze(store,settings):
     settings=effective_settings(store,settings)
     if lock.locked(): raise Conflict('Analisi già in corso.')
     async with lock:
-        from .services import message_language
+        from .services import message_language, sensors
+        from .adaptive import fetch_weather
         language=message_language(store,settings)
         plants=[(p,v) for p,v in store.list('plants') if p.get('carePlanMode')=='AI']
         if not plants: return {'summary':'No plants with an AI plan.' if language=='en' else 'Nessuna pianta con piano AI.','proposals':0,'skipped':True}
         products=[p for p,_ in store.list('fertilizers')]
         experience=normalize_experience((store.state('preferences') or {}).get('experience'))
-        context=[daily_context(p,products,store.state('location') or {},settings.zone,experience) for p,_ in plants]
-        prompt=Path(__file__).with_name('daily_prompt.txt').read_text().replace('{plants}',json.dumps(context,ensure_ascii=False))
-        prompt+='\nData della richiesta: '+iso(now())+'\nI dati climatici sono istantanee del piano salvato: cita climateContext.generatedAt, oppure specifica data sconosciuta. Non presentarli come meteo attuale, stagione attuale o previsioni attuali; non giustificare modifiche con quei dati storici.'
+        try:
+            readings=await sensors(settings);sensor_error=None
+        except Exception as error:
+            readings=[];sensor_error=str(error) or 'Home Assistant non raggiungibile.'
+        locations={}
+        for plant,_ in plants:
+            plan=plant.get('adaptivePlan') or {}
+            latitude=plan.get('latitude');longitude=plan.get('longitude');name=plan.get('locationName')
+            if latitude is None or longitude is None:
+                default=store.state('location') or {}
+                latitude=default.get('latitude');longitude=default.get('longitude');name=name or default.get('name')
+            if latitude is not None and longitude is not None:
+                locations[(latitude,longitude)]={'name':name or 'Località non indicata','latitude':latitude,'longitude':longitude}
+        weather={}
+        if locations:
+            keys=list(locations)
+            fetched=await asyncio.gather(*(fetch_weather(locations[key]) for key in keys),return_exceptions=True)
+            for key,result in zip(keys,fetched):
+                weather[key]=result if not isinstance(result,Exception) else {'source':'open-meteo','fetchedAt':iso(now()),'error':str(result)}
+        measurements={}
+        with store.connection() as db:
+            cutoff=iso(now()-timedelta(days=1))
+            for plant,_ in plants:
+                measurements[plant['id']]=[dict(r) for r in db.execute('SELECT kind,value,unit,measured_at,entity_id FROM measurements WHERE plant_id=? AND measured_at>=? ORDER BY measured_at',(plant['id'],cutoff))]
+        mappings=store.state('sensor-mappings',[])
+        contexts=[];environments={}
+        for plant,_ in plants:
+            plan=plant.get('adaptivePlan') or {}
+            latitude=plan.get('latitude');longitude=plan.get('longitude')
+            if latitude is None or longitude is None:
+                default=store.state('location') or {}
+                latitude=default.get('latitude');longitude=default.get('longitude')
+            key=(latitude,longitude)
+            environment=environment_context(plant,plan,weather.get(key) or {'source':'open-meteo','fetchedAt':iso(now()),'error':'Meteo non disponibile'},readings,mappings,measurements.get(plant['id'],[]),sensor_error)
+            environments[plant['id']]=environment
+            contexts.append(daily_context(plant,products,store.state('location') or {},settings.zone,experience,environment))
+        prompt=Path(__file__).with_name('daily_prompt.txt').read_text().replace('{plants}',json.dumps(contexts,ensure_ascii=False))
+        prompt+='\nData della richiesta: '+iso(now())+'\nUsa environment.sensor e environment.outdoor come dati attuali del luogo e del meteo; savedPlanClimate è storico e non va presentato come meteo attuale. Se missingInputs non è vuoto, spiegalo in reason e decidi con i dati disponibili.'
         if language=='en': prompt+='\nWrite summary and every explanatory text in English.'
         result=await complete(settings,prompt,DAILY_SCHEMA,'verdant_daily_plans')
         if not isinstance(result.get('summary'),str):raise ValueError('Sintesi AI non valida.')
@@ -172,19 +297,19 @@ async def analyze(store,settings):
             if not isinstance(reason,str) or len(reason)>20000 or type(suggestion.get('hasSufficientEvidence')) is not bool or any(type(suggestion.get(k)) is not int or abs(suggestion[k])>10**12 for k in ['wateringDays','fertilizingDays']):
                 raise ValueError('Valori AI non validi')
             if not evidence(suggestion.get('hasSufficientEvidence'),reason): continue
-            limits=ai_watering_limits(stable_water(plant),minimum_water(plant),experience)
-            water=accepted_water(suggestion['wateringDays'],stable_water(plant),minimum_water(plant),experience)
+            water=safe_water(plant,suggestion['wateringDays'])
             if water!=suggestion['wateringDays']:
                 reason+=(
                     f" Safety adjustment: AI requested {suggestion['wateringDays']} days; accepted {water} days "
-                    f"(profile {experience}, ±{limits['maxDeviationPercent']}%, permitted {limits['minimumDays']}–{limits['maximumDays']} days)."
+                    f"(species minimum and physical limits)."
                     if language=='en' else
                     f" Correzione di sicurezza: AI {suggestion['wateringDays']} giorni, accettati {water} giorni "
-                    f"(profilo {experience}, ±{limits['maxDeviationPercent']}%, intervallo ammesso {limits['minimumDays']}–{limits['maximumDays']} giorni)."
+                    f"(soglia della specie e limiti fisici)."
                 )
             feed=feed_days(suggestion['fertilizingDays'],water)
             if water==plant['wateringInterval'] and feed==plant.get('fertilizingInterval'): continue
             proposals.append({'id':plant['id'],'plantID':plant['id'],'plantName':plant['name'],'expectedVersion':version,'currentWateringDays':plant['wateringInterval'],'currentFertilizingDays':plant.get('fertilizingInterval'),'proposedWateringDays':water,'proposedFertilizingDays':feed,'reason':reason,'provider':settings.public()['aiProvider'],'model':settings.public()['aiModel'],'createdAt':iso(now())})
+        status={'summary':str(result.get('summary',''))[:1000],'proposals':len(proposals),'lastRun':iso(now()),'contextVersion':2,'sources':{'sensors':{'count':len(readings),'error':sensor_error},'weather':[{'location':locations[key]['name'],'fetchedAt':weather.get(key,{}).get('fetchedAt'),'error':weather.get(key,{}).get('error')} for key in locations]},'plants':[_status_plant(plant,environments[plant['id']]) for plant,_ in plants]}
         with store.connection() as db:
             if normalize_experience((store.state('preferences',None,db) or {}).get('experience'))!=experience:
                 raise Conflict('Il profilo di esperienza è cambiato durante l’analisi. Genera una nuova proposta.')
@@ -194,7 +319,6 @@ async def analyze(store,settings):
             for plant,_ in plants:
                 db.execute('DELETE FROM entities WHERE collection=? AND id=?',('proposals',plant['id']))
             for proposal in proposals: store.put('proposals',proposal,db=db)
-            status={'summary':str(result.get('summary',''))[:1000],'proposals':len(proposals),'lastRun':iso(now())}
             store.set_state('ai-status',status,db)
         applied=0
         if settings.options.get('auto_apply_ai',False):
@@ -220,12 +344,14 @@ def apply(store,plant_id):
         plant,version=store.get('plants',plant_id,db)
         if version!=proposal['expectedVersion'] or plant.get('carePlanMode')!='AI':
             raise Conflict('La pianta è cambiata dopo l’analisi. Genera una nuova proposta.')
-        experience=normalize_experience((store.state('preferences',None,db) or {}).get('experience'))
-        if accepted_water(proposal['proposedWateringDays'],stable_water(plant),minimum_water(plant),experience)!=proposal['proposedWateringDays']:
-            raise Conflict('La proposta supera i limiti del profilo attuale. Genera una nuova proposta.')
+        water=safe_water(plant,proposal['proposedWateringDays'])
+        if water!=proposal['proposedWateringDays']:
+            proposal['reason']=str(proposal.get('reason') or '')+f" Correzione di sicurezza: AI {proposal['proposedWateringDays']} giorni, accettati {water} giorni (soglia della specie e limiti fisici)."
+            proposal['proposedWateringDays']=water
         proposal['proposedFertilizingDays']=feed_days(proposal['proposedFertilizingDays'],proposal['proposedWateringDays'])
         plant.update(wateringInterval=proposal['proposedWateringDays'],fertilizingInterval=proposal['proposedFertilizingDays'])
         if plant.get('adaptivePlan'):
+            plant['adaptivePlan'].pop('careLearning',None)
             plant['adaptivePlan'].update(wateringDays=proposal['proposedWateringDays'],fertilizingDays=proposal['proposedFertilizingDays'],revisionSource='AI',revisedAt=iso(now()),revisionReason=proposal['reason'],revisionProvider=proposal['provider'],revisionChangedIntervals=True)
         plant['history'].append({'id':str(uuid4()).upper(),'kind':'planUpdate','date':iso(now()),'status':'completed','origin':'system','note':f"Piano AI applicato ({proposal['provider']}). {proposal['reason']}", 'schemaVersion':2})
         saved=store.put('plants',plant,version,db)

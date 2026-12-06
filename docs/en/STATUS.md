@@ -1,6 +1,15 @@
 # Status and known limits
 
-Current version: **1.1.4**; release assets are available through [GitHub Releases](https://github.com/kriptos1970/verdant-ha/releases). The add-on runs on a real Home Assistant installation with a personal archive.
+Current version: **1.2.0**; release assets are available through [GitHub Releases](https://github.com/kriptos1970/verdant-ha/releases). The add-on runs on a real Home Assistant installation with a personal archive.
+
+## Release 1.2.0
+
+- **Complete AI context**: the daily analysis receives the plant or room temperature/humidity sensor, substrate moisture, light, EC, fresh outdoor weather, real watering frequency, grower experience, frequency preference, health, growth, treatments and notes. The saved plan climate remains history.
+- **No query gate**: the analysis runs with a stale plan or `weatherEnabled=false`; missing sensor or weather data is reported in `missingInputs` without blocking the run.
+- **More autonomous AI**: the ±15/25/35/50% cap is removed; species minimums and physical bounds remain. Experience is context, not an automatic limit.
+- **Learning message**: in AI mode `careLearning` is no longer the watering reason; the Verdant card stays informational and separate from the AI reason.
+- **AI panel**: shows submitted and missing data.
+- Local checks: 289 backend tests, 61 browser tests, 1,255 aligned i18n keys and frontend build.
 
 ## Patch 1.1.4
 

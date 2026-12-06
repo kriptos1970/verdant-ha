@@ -102,6 +102,12 @@ def feed_days(desired, water):
     water = max(1, water)
     return min(365, max(2, swift_round(max(2 * water, desired) / water)) * water)
 
+def safe_water(plant, proposed):
+    """Keep AI proposals inside species and physical bounds, not inside a climate baseline."""
+    minimum = minimum_water(plant)
+    maximum = 60 if minimum > 1 else 35
+    return max(minimum, min(maximum, max(2, int(proposed))))
+
 def stable_water(plant):
     plan = plant.get('adaptivePlan') or {}
     baseline = plan.get('verdantWateringDays') or plan.get('botanicalWateringDays')
@@ -113,7 +119,6 @@ def stable_water(plant):
 
 EXPERIENCE_LEVELS = ('principiante', 'intermedio', 'esperto', 'professionista')
 EXPERIENCE_MAX_STEP = {'principiante': 1, 'intermedio': 2, 'esperto': 3, 'professionista': 4}
-AI_WATER_DEVIATION_PERCENT = {'principiante': 15, 'intermedio': 25, 'esperto': 35, 'professionista': 50}
 
 def normalize_experience(value):
     return value if value in EXPERIENCE_LEVELS else 'intermedio'
@@ -262,17 +267,6 @@ def evidence(declared, reason):
     signals = ['dati insufficienti', 'non ci sono dati sufficienti', 'non abbiamo dati sufficienti', 'mancano dati', 'mancano informazioni', 'mantengo gli intervalli', 'manteniamo gli intervalli', 'mantenere gli intervalli', 'continuiamo con gli intervalli']
     return declared is True and not any(s in normalize(reason) for s in signals)
 
-def ai_watering_limits(baseline, minimum, experience='intermedio'):
-    percent = AI_WATER_DEVIATION_PERCENT[normalize_experience(experience)]
-    baseline = max(1, baseline)
-    lower = max(minimum, (baseline * (100-percent) + 99) // 100)
-    upper = max(lower, min(120, baseline * (100+percent) // 100))
-    return dict(maxDeviationPercent=percent, minimumDays=lower, maximumDays=upper)
-
-def accepted_water(proposed, baseline, minimum, experience='intermedio'):
-    limits = ai_watering_limits(baseline, minimum, experience)
-    return min(limits['maximumDays'], max(limits['minimumDays'], proposed))
-
 def plant_view(plant, zone, version, product=None, language='it', experience='intermedio'):
     from .treatments import treatment_view
     from .health import assess
@@ -309,6 +303,14 @@ def action_reason(plant, kind, interval, product=None, language='it'):
     if plant.get('carePlanMode') == 'Manuale':
         return (f"Manual interval chosen by you: every {interval} days." if english
                 else f"Intervallo manuale scelto da te: ogni {interval} giorni.")
+    if kind == 'water' and plant.get('carePlanMode') == 'AI':
+        reason = str(plan.get('revisionReason') or '').strip()
+        parts = [str(plan.get('seasonName') or '').strip()]
+        if plan.get('revisionSource') == 'AI' and reason:
+            parts.append(f"AI: {reason}")
+        else:
+            parts.append('AI plan awaiting analysis.' if english else 'Piano AI in attesa di analisi.')
+        return ' · '.join(p for p in parts if p)
     if kind == 'water':
         if plan:
             learning = plan.get('careLearning') or {}

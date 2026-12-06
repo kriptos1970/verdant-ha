@@ -1,3 +1,12 @@
+# 1.2.0 — contesto AI giornaliero completo
+
+- **Analisi AI con dati reali**: ogni giorno il provider riceve temperatura e umidità del sensore associato alla pianta o alla stanza, umidità del substrato, luce, EC, meteo esterno corrente e previsione, frequenza reale delle annaffiature (ultima cura, giorni trascorsi, gap, mediana, media, prossima scadenza, rinvii e anticipi), esperienza del coltivatore, preferenza di frequenza, salute, crescita, trattamenti e note. Il clima del piano resta solo come storico.
+- **Nessun blocco per piano vecchio o meteo disattivato**: l'analisi parte anche se il piano non è aggiornato o `weatherEnabled` è falso; se una fonte manca, prosegue con i dati disponibili e valorizza `missingInputs`.
+- **AI più autonoma**: rimosso il tetto percentuale ±15/25/35/50% dell'analisi giornaliera. Restano la soglia di sicurezza della specie e i limiti fisici; l'esperienza è un segnale di prudenza, non un limite automatico.
+- **Messaggio appreso non più fuorviante**: in modalità AI `careLearning` non viene usato come motivo dell'annaffiatura. La scheda Verdant resta visibile come informativa e non applicata, separata dalla reason AI.
+- **Pannello AI**: mostra i dati inviati (sensore, meteo, dati mancanti) accanto alla proposta e alla motivazione.
+- Verifiche: 289 test backend, 61 test browser, 1.255 chiavi i18n allineate e build frontend.
+
 # 1.1.4 — foto della pianta senza link non accessibile
 
 - Rimosso «Apri originale» dal visualizzatore della scheda pianta. La foto si apre ancora a schermo intero.

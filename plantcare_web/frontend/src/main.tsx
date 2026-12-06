@@ -1276,6 +1276,33 @@ function App() {
                       </p>
                       <AIModelCatalog settings={settings} onChanged={()=>run(async()=>{},"Modello aggiornato")}/>
                       {settings?.aiStatus && <><p>{settings.aiStatus.summary}</p>{settings.aiStatus.notificationError && <p className="muted small-text">{settings.aiStatus.notificationError}</p>}</>}
+                      {settings?.aiStatus?.plants?.length ? (
+                        <details className="guide-tip">
+                          <summary>{t("tools.ai.contextTitle")}</summary>
+                          {settings.aiStatus.plants.map((p) => (
+                            <div key={p.plantID}>
+                              <strong>{p.name}</strong>
+                              <p className="small-text">
+                                {p.temperature != null ? t("tools.ai.contextTemperature", { value: p.temperature, entity: p.temperatureEntity || "—" }) : t("tools.ai.contextNoTemperature")}
+                                {" · "}
+                                {p.humidity != null ? t("tools.ai.contextHumidity", { value: p.humidity, entity: p.humidityEntity || "—" }) : t("tools.ai.contextNoHumidity")}
+                              </p>
+                              {p.weather && (p.weather.currentTemperature != null || p.weather.error) && (
+                                <p className="small-text">
+                                  {p.weather.error
+                                    ? p.weather.error
+                                    : t("tools.ai.contextWeather", {
+                                        temp: p.weather.currentTemperature ?? "—",
+                                        humidity: p.weather.currentHumidity ?? "—",
+                                        time: p.weather.fetchedAt ? p.weather.fetchedAt.slice(0, 16).replace("T", " ") : "—",
+                                      })}
+                                </p>
+                              )}
+                              {p.missingInputs?.length ? <p className="small-text">{t("tools.ai.contextMissing", { items: p.missingInputs.join(", ") })}</p> : null}
+                            </div>
+                          ))}
+                        </details>
+                      ) : null}
                       <p className="muted small-text">L’analisi invia i dati testuali delle piante in modalità AI al provider configurato e può consumare credito API. Le foto non vengono inviate.</p>
                       {proposals.length ? (
                         proposals.map((p) => (
@@ -3846,12 +3873,21 @@ function PlantDetail({
               {plant._learning && (
                 <div className="learning ios-plan-content">
                   <Sprout size={19} />
-                  <h3>{t("detail.learning")}</h3>
-                  <p>{plant._learning.explanation}</p>
-                  <small>
-                    {t("detail.confidence", { percent: Math.round(plant._learning.confidence * 100) })} ·
-                    {plant.carePlanMode === "Intelligente" ? t("detail.learningPlan") : t("detail.informative")}
-                  </small>
+                  <h3>{plant.carePlanMode === "AI" ? t("detail.learningInformational") : t("detail.learning")}</h3>
+                  {plant.carePlanMode === "AI" ? (
+                    <>
+                      <p>{t("detail.learnerObserved", { days: plant._learning.observedIntervalDays ?? plant._learning.learnedIntervalDays })}</p>
+                      <small>{t("detail.learnerNotApplied")}</small>
+                    </>
+                  ) : (
+                    <>
+                      <p>{plant._learning.explanation}</p>
+                      <small>
+                        {t("detail.confidence", { percent: Math.round(plant._learning.confidence * 100) })} ·
+                        {plant.carePlanMode === "Intelligente" ? t("detail.learningPlan") : t("detail.informative")}
+                      </small>
+                    </>
+                  )}
                 </div>
               )}
               <div className="detail-section ios-plan-content">

@@ -43,7 +43,9 @@ un'interfaccia vera: niente dashboard YAML da montare, nessuna seconda app cloud
 - **Sensori**: temperatura, umidità, luce, umidità del terreno e conducibilità dalle entità di
   Home Assistant, associate a una pianta o a un ambiente.
 - **Consigli AI (facoltativi)**: Gemini o OpenAI con output strutturato, anteprima esplicita e
-  applicazione selettiva. Disattivati per impostazione predefinita; l'applicazione automatica è spenta.
+  applicazione selettiva. Il piano AI riceve a ogni analisi i sensori di temperatura/umidità
+  associati, il meteo aggiornato e il ritmo reale delle annaffiature. Disattivati per
+  impostazione predefinita; l'applicazione automatica è spenta.
 - **Conoscenza**: identificazione Pl@ntNet, catalogo specie iNaturalist, profili Perenual e
   Open Plantbook, nove guide di cura e controllo guidato dei sintomi.
 - **Etichette**: QR/NFC che aprono la pianta tramite l'URL stabile del pannello Home Assistant.
