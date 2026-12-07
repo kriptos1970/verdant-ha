@@ -1,6 +1,6 @@
 # Care engine — Manual, Verdant and AI
 
-Last updated: 19 November 2026 · version 0.11.7
+Last updated: 7 December 2026 · version 1.2.0
 
 The “care engine” has **two independent layers**:
 
@@ -13,7 +13,7 @@ They are not the same thing. A Manual plant can be postponed by the operational 
 
 | | **Manual** | **Verdant (Intelligent)** | **AI** |
 |---|---|---|---|
-| Intervals | set by the user | calculated by the planner | proposed by the provider |
+| Intervals | set by the user (feeding ≥ 2 watering cycles) | calculated by the planner | proposed by the provider |
 | Weather and season | no | yes, daily refresh | as context for the proposal |
 | Learning from care | no | yes, adaptive 1–4 day step by experience | no, the model decides |
 | Default location | not required | required | not required |
@@ -27,7 +27,8 @@ They are not the same thing. A Manual plant can be postponed by the operational 
 ## Manual
 
 - Intervals are **exactly** the ones set: `wateringInterval` and `fertilizingInterval` are used by the calendar without weather, season or learning.
-- **Care rhythm** (Very frequent → Very spaced) is not self-regulation: the editor rescales the current intervals immediately (×0.7–1.3) when the value changes. It is a user shortcut, not a planner recalculation.
+- The only automatic correction: feeding cannot be closer than **two watering cycles** (`fertilizingInterval ≥ 2 × wateringInterval`). A manual value that is too low is raised on save; the same rule applies to Verdant plans and AI proposals.
+- **Care rhythm** (Very frequent → Very spaced) is not self-regulation: when the value changes, the editor immediately rescales the current intervals relative to the previous multiplier (Very frequent ×0.7, Frequent ×0.85, Normal ×1, Spaced ×1.15, Very spaced ×1.3). It is a user shortcut, not a planner recalculation.
 - The displayed reason is “Manual interval chosen by you”.
 - A **postponement** moves only that occurrence and does not change the interval.
 - In operational mode, a Manual plant can still receive the **automatic wet-soil postponement**. For fully manual control, keep the operational engine in shadow in the add-on configuration.
@@ -41,7 +42,7 @@ On creation, when switching to Verdant, or on recalculation:
 1. the **default location** is required (latitude and longitude);
 2. Open-Meteo provides the 7-day average temperature, relative humidity and expected rain;
 3. the planner starts from species, family and, if available, the saved botanical profile;
-4. it applies the **real position** (Full sun, Sheltered balcony, Shade, Half shade, Patio, Landing, Bright indoors, Low-light indoors);
+4. it applies the **real position** (Full sun, Sheltered balcony, Shade, Half shade · balcony, Patio, Landing, Bright indoors, Low-light indoors);
 5. it corrects for temperature, humidity and rain (outdoors only);
 6. it applies the **season** from the month and hemisphere (latitude);
 7. it applies safety thresholds, especially for succulents and high-water-reserve plants;
@@ -62,7 +63,7 @@ Main factors:
 | Resting season | ×1.20 and reduced feeding |
 | Transition | ×1.00 |
 
-Watering is clamped between 2 and 35 days (12–60 for succulents, with a position-dependent minimum); feeding is always a multiple of the watering interval.
+Watering is clamped between 2 and 35 days (12–60 for succulents, with a position-dependent minimum); feeding is always a multiple of the watering interval, with at least two cycles.
 
 ### Learning from care
 
@@ -120,11 +121,12 @@ The planner uses the **real position**, not the **Exposure** field (low/indirect
 ## AI
 
 - The daily analysis considers **only plants in AI mode**.
-- It runs once a day at `ai_update_time` (default **03:00**) or on demand with “Analyse now”.
+- It runs once a day at `ai_update_time` (default **03:00**) when a provider is configured, or on demand with “Analyse now”.
 - The provider receives: plant parameters, current and scheduled interval, **real watering frequency** (`realWatering`), grower experience and frequency preference, **temperature and humidity of the room read from the mapped sensor**, substrate moisture, light and EC, **fresh outdoor weather**, season and date, health, growth, treatments, notes, the previous AI proposal and the saved plan climate as history.
 - Every analysis fetches current weather and reads HA sensors. It does not depend on the plan's `weatherEnabled` flag or its calculation date. If a source is missing, the analysis still runs and fills `missingInputs`.
 - `realWatering` is computed fresh from history: last watering, days since, completed gaps, median and mean, next due date, honoured/pending/early postponements, early waterings and late gaps. It does not use the old `careLearning`, which is no longer updated in AI mode nor shown as the action reason.
 - `environment.sensor` contains room readings with `entityID`, value, unit, `measuredAt` and `ageMinutes`; `environment.outdoor` contains fresh weather with `fetchedAt`, current temperature/humidity, min/max and rain. `savedPlanClimate` is historical and must not be presented as current weather.
+- Only sensors mapped to the plant or its room are included; the last 24 hours of measurements are summarised in `environment.sensor.last24h`. A mapped sensor that returns no values is listed in `missingInputs`.
 - `careTiming` summarises, for water and feeding, observed gaps, intentional postponements with date, new date and note, and late gaps without a postponement. Each postponement includes the subsequent completion, if any, and its gap from the previous care event. `recentCare` preserves postponement status and target dates instead of making deferred events look completed. The prompt requires the reason to explain how honoured postponements affected the decision, including when no change is proposed.
 - `careTiming.water` also includes watering completed before recorded due dates, separately inferred early waterings in old history, and their dates, deadlines, notes and days early. The model must consider postponements as possible slower-drying signals and repeated early care as possible faster-drying signals, never as soil readings. Experience and consistency across cycles control prudence; experience alone is not evidence.
 - Proposals are validated:
@@ -134,6 +136,7 @@ The planner uses the **real position**, not the **Exposure** field (low/indirect
   - feeding is aligned to a multiple of watering, with at least two cycles;
   - a proposal identical to the current intervals is discarded.
 - With `auto_apply_ai` off (the default), proposals **wait for approval** in “AI plan”. Applying them updates intervals and plan with an AI revision and a history entry.
+- The **AI plan** panel shows, under each proposal, the data sent for that plant: the sensor temperature and humidity with the entity used, the current weather with its reading time and the list of missing inputs (`missingInputs`).
 - For plants in AI mode the daily refresh **preserves** the AI intervals. An AI revision on a Verdant plan is preserved while its reason has evidence; without evidence the plan can return to the Verdant/learning baseline.
 - In AI mode `careLearning` stays visible only as **informational/not applied**, separate from the AI reason; it is not used as the watering action reason.
 
@@ -154,7 +157,7 @@ The automatic postponement runs after a manual measurement or a sensor poll when
 - the new time is at least 12 hours after the current due date;
 - no postponement has already been applied in the same cycle.
 
-The postponement is capped at **14 days**, written to `nextWateringOverride` and recorded as a “Plan update” entry in the history. The same reading cannot apply it twice. Completing the care clears the override.
+The postponement is capped at **14 days**, written to `nextWateringOverride` and recorded as a “Plan update” entry in the history. The new date is estimated from the expected dry-down time, with 6 hours of margin when that estimate is available; otherwise it is at least two days later. The same reading cannot apply it twice. Completing the care clears the override.
 
 The operational engine **does not check** the plan mode: when active, it can postpone even a Manual plant.
 
@@ -171,7 +174,7 @@ The operational engine **does not check** the plan mode: when active, it can pos
 |---|---|
 | Verdant plan | Creation/switch, “Recalculate plan”, move, daily refresh, completed watering |
 | Verdant daily refresh | First cycle after local midnight; at most once per plant per day; weather enabled only |
-| AI analysis | Every day after `ai_update_time` (03:00) or “Analyse now” |
+| AI analysis | Every day after `ai_update_time` (03:00) when a provider is configured, or “Analyse now” |
 | Operational engine | After a sensor poll with new readings or a manual measurement |
 | Calendar and health | Computed on read; they do not rewrite the plan |
 
@@ -194,7 +197,7 @@ The **default location** is not an add-on option: it is set in **Settings → De
 - The planner uses the real position, not the Exposure field.
 - Manual mode is not seasonal and does not use weather.
 - The operational engine requires configured sensors and operational mode; without fresh readings it does nothing.
-- There are no push notifications: AI proposals and postponements appear in the app.
+- There are no push notifications: AI proposals and postponements appear in the app; when the add-on is connected to Home Assistant, a persistent notification reports how many proposals are available.
 
 ## Code references
 

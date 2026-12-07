@@ -1,6 +1,6 @@
 # Motore di cura — Manuale, Verdant e AI
 
-Ultimo aggiornamento: 19 novembre 2026 · versione 0.11.7
+Ultimo aggiornamento: 7 dicembre 2026 · versione 1.2.0
 
 Il “motore di cura” comprende **due livelli indipendenti**:
 
@@ -13,7 +13,7 @@ Non sono la stessa cosa. Una pianta Manuale può ricevere un rinvio automatico d
 
 | | **Manuale** | **Verdant (Intelligente)** | **AI** |
 |---|---|---|---|
-| Intervalli | quelli impostati dall’utente | calcolati dal pianificatore | proposti dal provider |
+| Intervalli | quelli impostati dall’utente (concime ≥ 2 cicli d’acqua) | calcolati dal pianificatore | proposti dal provider |
 | Meteo e stagione | no | sì, ricalcolo giornaliero | come contesto della proposta |
 | Apprendimento dalle cure | no | sì, passo adattivo 1–4 giorni secondo esperienza | no, decide il modello |
 | Località predefinita | non necessaria | obbligatoria | non necessaria |
@@ -27,7 +27,8 @@ Non sono la stessa cosa. Una pianta Manuale può ricevere un rinvio automatico d
 ## Manuale
 
 - Gli intervalli sono **esattamente** quelli impostati: `wateringInterval` e `fertilizingInterval` vengono usati dal calendario senza meteo, stagione o apprendimento.
-- Il **Ritmo delle cure** (Molto frequente → Molto diradata) non è un’auto-regolazione: nell’editor riscala subito gli intervalli correnti (×0,7–1,3) nel momento in cui si cambia la voce. È una scorciatoia dell’utente, non un ricalcolo del motore.
+- Unica correzione automatica: la concimazione non può essere più ravvicinata di **due cicli d’acqua** (`fertilizingInterval ≥ 2 × wateringInterval`). Un valore manuale troppo basso viene alzato al salvataggio; lo stesso vincolo vale per i piani Verdant e per le proposte AI.
+- Il **Ritmo delle cure** (Molto frequente → Molto diradata) non è un’auto-regolazione: quando si cambia voce l’editor riscala subito gli intervalli correnti normalizzandoli sul moltiplicatore precedente (Molto frequente ×0,7, Frequente ×0,85, Normale ×1, Diradata ×1,15, Molto diradata ×1,3). È una scorciatoia dell’utente, non un ricalcolo del motore.
 - Il motivo mostrato è “Intervallo manuale scelto da te”.
 - Un **rinvio** sposta solo quella scadenza e non modifica l’intervallo.
 - In modalità operativa, anche una pianta Manuale può ricevere il **rinvio automatico per terreno umido**. Se si vuole un controllo completamente manuale, il motore operativo va lasciato in shadow nella configurazione dell’add-on.
@@ -41,7 +42,7 @@ Alla creazione, al passaggio a Verdant o al ricalcolo:
 1. viene richiesta la **località predefinita** (latitudine e longitudine);
 2. vengono letti da Open-Meteo temperatura media dei prossimi 7 giorni, umidità relativa e pioggia prevista;
 3. il pianificatore parte da specie, famiglia e, se presente, scheda botanica salvata;
-4. applica la **Posizione reale** (Pieno sole, Balcone riparato, Ombra, Mezza ombra, Patio, Pianerottolo, Interno luminoso, Interno poco luminoso);
+4. applica la **Posizione reale** (Pieno sole, Balcone riparato, Ombra, Mezza ombra · balcone, Patio, Pianerottolo, Interno luminoso, Interno poco luminoso);
 5. corregge per temperatura, umidità e pioggia (solo per posizioni esterne);
 6. applica la **stagione** in base al mese e all’emisfero (latitudine);
 7. applica le soglie di sicurezza, soprattutto per succulente e piante ad alta riserva idrica;
@@ -62,7 +63,7 @@ Fattori principali:
 | Riposo vegetativo | ×1,20 e concimazione diradata |
 | Transizione | ×1,00 |
 
-L’annaffiatura viene limitata tra 2 e 35 giorni (12–60 per le succulente, con minimo dipendente dalla posizione); la concimazione è sempre un multiplo dell’intervallo d’acqua.
+L’annaffiatura viene limitata tra 2 e 35 giorni (12–60 per le succulente, con minimo dipendente dalla posizione); la concimazione è sempre un multiplo dell’intervallo d’acqua, con almeno due cicli.
 
 ### Apprendimento dalle cure
 
@@ -120,11 +121,12 @@ Il pianificatore usa **Posizione reale**, non il campo **Esposizione** (Luce bas
 ## AI
 
 - L’analisi giornaliera considera **solo le piante in modalità AI**.
-- Parte una volta al giorno all’orario `ai_update_time` (predefinito **03:00**) oppure su richiesta con “Analizza ora”.
+- Parte una volta al giorno all’orario `ai_update_time` (predefinito **03:00**) se un provider è configurato, oppure su richiesta con “Analizza ora”.
 - Il provider riceve: parametri della pianta, intervallo corrente e programmato, **frequenza reale** di annaffiatura (`realWatering`), esperienza del coltivatore e preferenza di frequenza, **temperature e umidità del luogo lette dal sensore** associato alla pianta o alla stanza, umidità del substrato, luce ed EC, **meteo esterno aggiornato**, stagione e data, salute, crescita, trattamenti, note, proposta AI precedente e clima salvato come storico.
 - L’analisi scarica ogni giorno il meteo corrente e legge i sensori HA; non dipende dal flag `weatherEnabled` del piano né dalla data di calcolo del piano. Se una fonte manca, l’analisi parte comunque e valorizza `missingInputs`.
 - `realWatering` è calcolato fresco dalla cronologia: ultima annaffiatura, giorni trascorsi, gap completati, mediana e media, prossima scadenza, rinvii onorati/pending/anticipati, annaffiature anticipate e ritardi. Non usa il vecchio `careLearning`, che in modalità AI non viene più aggiornato né mostrato come motivo dell’azione.
 - `environment.sensor` contiene le letture del luogo con `entityID`, valore, unità, `measuredAt` e `ageMinutes`; `environment.outdoor` contiene il meteo esterno con `fetchedAt`, temperatura/umidità correnti, min/max e pioggia. `savedPlanClimate` resta etichettato come storico e non va presentato come meteo attuale.
+- Sono incluse solo le letture dei sensori associati alla pianta o alla sua stanza; le misure degli ultimi 24 ore sono riassunte in `environment.sensor.last24h`. Se un sensore è associato ma non restituisce valori, l’entità compare in `missingInputs`.
 - `careTiming` riassume, per acqua e concime, gli intervalli osservati, i rinvii intenzionali con data, nuova data e nota, e i ritardi senza rinvio. Ogni rinvio include l’eventuale completamento successivo e l’intervallo dalla cura precedente; `recentCare` conserva stato e destinazione dei rinvii invece di farli sembrare cure eseguite. Il prompt richiede di esplicitare nella motivazione il peso dei rinvii onorati, anche quando non cambia la frequenza.
 - `careTiming.water` include inoltre le annaffiature anticipate rispetto alla scadenza registrata, gli anticipi solo stimati per lo storico e il dettaglio di date, scadenze, note e giorni di anticipo. Il modello deve valutare rinvii come possibili segnali di asciugatura lenta e anticipi ripetuti come possibili segnali di asciugatura rapida, non come letture del substrato. Esperienza e coerenza dei cicli regolano la prudenza; l’esperienza da sola non giustifica variazioni.
 - Le proposte sono validate:
@@ -134,6 +136,7 @@ Il pianificatore usa **Posizione reale**, non il campo **Esposizione** (Luce bas
   - la concimazione viene allineata a un multiplo dell’annaffiatura, con almeno due cicli;
   - una proposta uguale agli intervalli correnti viene scartata.
 - Con `auto_apply_ai` disattivato (comportamento predefinito), le proposte **aspettano l’approvazione** in “Piano AI”. Applicandole, gli intervalli e il piano vengono aggiornati con revisione AI e una voce in cronologia.
+- Il pannello **Piano AI** mostra, sotto ogni proposta, i dati inviati per quella pianta: temperatura e umidità del sensore con l’entità usata, meteo corrente con l’ora di lettura e l’elenco dei dati mancanti (`missingInputs`).
 - Per le piante in modalità AI il refresh giornaliero **conserva** gli intervalli AI. Una revisione AI su un piano Verdant viene conservata finché la motivazione ha evidenza; senza evidenza il piano può tornare alla base Verdant/apprendimento.
 - In modalità AI il confronto `careLearning` resta visibile solo come **informativo/non applicato**, separato dalla reason AI; non viene usato come motivo dell’annaffiatura.
 
@@ -154,7 +157,7 @@ Il rinvio automatico scatta dopo una misura manuale o un campionamento dei senso
 - il nuovo orario è almeno 12 ore dopo la scadenza corrente;
 - non è già stato applicato un rinvio nello stesso ciclo.
 
-Il rinvio è limitato a **14 giorni**, viene scritto in `nextWateringOverride` e lascia una voce “Aggiornamento piano” nel diario. Con la stessa lettura non viene applicato due volte. Il rinvio manuale di una cura completata azzera l’override.
+Il rinvio è limitato a **14 giorni**, viene scritto in `nextWateringOverride` e lascia una voce “Aggiornamento piano” nel diario. La nuova data è stimata dal tempo di asciugatura previsto, con 6 ore di margine quando la stima è disponibile; altrimenti è almeno due giorni dopo. Con la stessa lettura non viene applicato due volte. Il rinvio manuale di una cura completata azzera l’override.
 
 Il motore operativo **non controlla** la modalità del piano: se è attivo, può rinviare anche una pianta Manuale.
 
@@ -171,7 +174,7 @@ Il motore operativo **non controlla** la modalità del piano: se è attivo, può
 |---|---|
 | Piano Verdant | Creazione/passaggio, “Ricalcola piano”, spostamento, refresh giornaliero, annaffiatura completata |
 | Refresh Verdant giornaliero | Primo ciclo dopo la mezzanotte locale; massimo una volta al giorno per pianta; solo con meteo attivo |
-| Analisi AI | Ogni giorno dopo `ai_update_time` (03:00) oppure “Analizza ora” |
+| Analisi AI | Ogni giorno dopo `ai_update_time` (03:00) se un provider è configurato, oppure “Analizza ora” |
 | Motore operativo | Dopo un campionamento sensori con nuove misure o una misura manuale |
 | Calendario e salute | Calcolati in lettura; non riscrivono il piano |
 
@@ -194,7 +197,7 @@ La **località predefinita** non è un’opzione dell’add-on: si imposta in **
 - Il pianificatore usa la Posizione reale, non il campo Esposizione.
 - La modalità Manuale non è stagionale e non usa il meteo.
 - Il motore operativo richiede sensori configurati e la modalità operativa; senza misure fresche non fa nulla.
-- Non ci sono notifiche push: le proposte AI e i rinvii compaiono nell’app.
+- Non ci sono notifiche push: le proposte AI e i rinvii compaiono nell’app; se l’add-on è collegato a Home Assistant, una notifica persistente segnala il numero di proposte disponibili.
 
 ## Riferimenti nel codice
 
