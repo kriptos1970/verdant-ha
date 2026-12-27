@@ -1,3 +1,9 @@
+# 1.2.1 — senza barra laterale Home Assistant su desktop
+
+- **Pannello a schermo intero su desktop**: quando Verdant viene aperto dal pannello Home Assistant in una finestra larga, chiede a HA la modalità kiosk tramite il protocollo ufficiale dell’iframe (`home-assistant/subscribe-properties` con `kioskMode`). La barra laterale sinistra di Home Assistant scompare e viene ripristinata automaticamente uscendo da Verdant.
+- **Telefono invariato**: sotto 870 px il pannello mantiene il comportamento stretto già usato su iOS, senza richiedere la modalità kiosk. Nessuna modifica all’archivio o alle impostazioni di Home Assistant.
+- Verifiche: 289 test backend, 65 test browser, 1.255 chiavi i18n allineate e build frontend. Protocollo verificato sul frontend di Home Assistant 2026.12.3; nessun collaudo su iPhone fisico.
+
 # 1.2.0 — contesto AI giornaliero completo
 
 - **Analisi AI con dati reali**: ogni giorno il provider riceve temperatura e umidità del sensore associato alla pianta o alla stanza, umidità del substrato, luce, EC, meteo esterno corrente e previsione, frequenza reale delle annaffiature (ultima cura, giorni trascorsi, gap, mediana, media, prossima scadenza, rinvii e anticipi), esperienza del coltivatore, preferenza di frequenza, salute, crescita, trattamenti e note. Il clima del piano resta solo come storico.

@@ -52,7 +52,8 @@ with a real interface — no YAML dashboards to assemble, no second cloud app.
 - **Data**: native archive import (envelope v1–v3), ZIP backup with SHA256 checksums, in-place restore with a pre-restore database snapshot, photo
   deduplication and EXIF stripping, configurable measurement retention.
 - **Web UI**: responsive, aligned with the native Verdant app at phone widths; works inside
-  Home Assistant Ingress without exposing ports.
+  Home Assistant Ingress without exposing ports. On desktop the panel opens full width without
+  Home Assistant’s left sidebar.
 - **Text size**: five levels (90–150%) under **More → Settings → Appearance**, with a preview
   and reset. Saved per browser; printed labels keep their original size.
 
@@ -110,17 +111,18 @@ diagnosis. Some long notes already stored in archives may remain in their origin
 
 ## Status
 
-Current version: **1.1.4** — [GitHub Releases](https://github.com/kriptos1970/verdant-ha/releases).
+Current version: **1.2.1** — [GitHub Releases](https://github.com/kriptos1970/verdant-ha/releases).
 
-Patch **1.1.4**: removed the inaccessible “Open original” link from the full-screen plant photo viewer.
+Patch **1.2.1**: on desktop the Verdant panel in Home Assistant requests kiosk mode and opens without HA’s left sidebar; phones and narrow windows keep the previous behavior.
 
-Patch **1.1.3**: adjustable text size with an immediate preview, browser-local preference and responsive layouts for larger text. Photos, icons and printed labels are not enlarged.
+Release **1.2.0**: the daily AI analysis receives live sensors, fresh weather and the real watering cadence; the percentage cap is removed while species bounds remain.
+
 The project is usable and runs on a real Home Assistant installation with a personal archive,
 but it is still under active development. Known limits and the remaining roadmap are tracked in
 [docs/STATUS.md](docs/STATUS.md) and [ROADMAP.md](ROADMAP.md).
 
 Under the hood: Python 3.13, FastAPI, Pydantic, SQLite, React 19, TypeScript and Vite, built as
-a Home Assistant add-on for `aarch64` and `amd64`. 289 backend tests and 60 browser tests,
+a Home Assistant add-on for `aarch64` and `amd64`. 289 backend tests and 65 browser tests,
 plus translation checks, frontend type-check and build, run in CI on every push and pull request.
 
 ## Documentation

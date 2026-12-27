@@ -2,10 +2,11 @@
 
 Verdant HA is a self-hosted Home Assistant add-on for a houseplant collection. This file lists what is actually still open; released changes are in [plantcare_web/CHANGELOG.md](plantcare_web/CHANGELOG.md), and verification notes are in [docs/STATUS.md](docs/STATUS.md).
 
-Current version: **1.2.0** (6 December 2026).
+Current version: **1.2.1** (27 December 2026).
 
 ## Done recently
 
+- [x] **Full-width Verdant panel on desktop (1.2.1)**: inside the Home Assistant ingress panel wider than 870 px, Verdant requests HA kiosk mode through the official iframe property subscription, hiding HA’s left sidebar and restoring it on exit; phones and narrow windows keep the existing behavior.
 - [x] **Complete daily AI context (1.2.0)**: fresh temperature/humidity from the mapped sensor, substrate moisture, light, EC, outdoor weather, real watering cadence, grower experience, health and treatments; stale plans or disabled weather no longer block the analysis; the experience percentage cap is removed while species safety and physical bounds remain; stale `careLearning` is no longer shown as the watering reason.
 - [x] **Plant photo viewer (1.1.4)**: removed the inaccessible original link while keeping full-screen viewing.
 - [x] **Adjustable text size (1.1.3)**: five browser-local levels (90–150%) with preview and reset under Settings → Appearance; enlarged-text reflow on desktop and phone, unchanged icon/photo sizing and printed labels, 60 browser tests and visual checks at 320/360/375/390 and 1280 px. No archive migration; rollback checkpoint `checkpoint/before-font-scaling`.

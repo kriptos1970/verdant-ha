@@ -4,6 +4,12 @@ User-facing English notes for GitHub releases. The script `scripts/release_notes
 uses the section that matches the add-on version; when a version is missing here it
 falls back to the Italian entry in [`CHANGELOG.md`](CHANGELOG.md).
 
+# 1.2.1 — no Home Assistant sidebar on desktop
+
+- **Full-width panel on desktop**: when Verdant is opened from the Home Assistant panel in a wide window, it asks HA for kiosk mode through the official iframe protocol (`home-assistant/subscribe-properties` with `kioskMode`). Home Assistant’s left sidebar disappears and is restored automatically when leaving Verdant.
+- **Phone unchanged**: below 870 px the panel keeps the narrow behavior already used on iOS and does not request kiosk mode. No archive or Home Assistant setting is changed.
+- Checks: 289 backend tests, 65 browser tests, 1,255 aligned i18n keys and frontend build. Protocol checked against the Home Assistant 2026.12.3 frontend; no physical iPhone rehearsal.
+
 # 1.2.0 — complete daily AI context
 
 - **AI analysis with live data**: every day the provider receives temperature and humidity from the sensor mapped to the plant or room, substrate moisture, light, EC, current outdoor weather and forecast, real watering frequency (last care, days since, gaps, median, mean, next due date, postponements and early care), grower experience, frequency preference, health, growth, treatments and notes. The saved plan climate is history only.

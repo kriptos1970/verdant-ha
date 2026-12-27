@@ -1,6 +1,12 @@
 # Status and known limits
 
-Current version: **1.2.0**; release assets are available through [GitHub Releases](https://github.com/kriptos1970/verdant-ha/releases). The add-on runs on a real Home Assistant installation with a personal archive.
+Current version: **1.2.1**; release assets are available through [GitHub Releases](https://github.com/kriptos1970/verdant-ha/releases). The add-on runs on a real Home Assistant installation with a personal archive.
+
+## Release 1.2.1
+
+- **Home Assistant panel on desktop**: in a host window wider than 870 px the iframe sends `kioskMode: true` with `home-assistant/subscribe-properties`, Home Assistant’s official app-panel protocol. HA’s left sidebar closes and the panel restores the previous state when disconnected or unsubscribed.
+- **Phone and narrow windows**: below Home Assistant’s narrow-layout breakpoint the message has no `kioskMode`, so iOS and phones are unchanged.
+- Local checks: 289 backend tests, 65 browser tests (4 new for the protocol and iframe integration), 1,255 aligned i18n keys and frontend build. Protocol compared with the Home Assistant 2026.12.3 frontend; no physical iPhone rehearsal.
 
 ## Release 1.2.0
 

@@ -77,6 +77,7 @@ import { TreatmentEditor, TreatmentPanel } from "./treatments";
 import { HealthAlbum, HealthPhotoEditor } from "./health-album";
 import { PlantLabel, LabelsTool } from "./plant-labels";
 import { routePlant } from "./plant-links";
+import { haSubscribeMessage, parentDesktopWidth } from "./ha-frame";
 import { ActionGuide, PlantKnowledge, GuidesTool, DiagnosisTool } from "./health-guides";
 import { SpeciesCatalog } from "./species-catalog";
 import { IdentificationTool, SpeciesLibrary, BotanicalLookup, type PlantSeed } from "./knowledge";
@@ -362,7 +363,7 @@ function App() {
     if(window.parent===window)return;
     const properties=(event:MessageEvent)=>{if(event.source!==window.parent||event.origin!==location.origin||event.data?.type!=="home-assistant/properties")return;const id=routePlant(event.data.route?.path);if(id){setSelected(id);location.hash=`plant=${id}`}};
     window.addEventListener("message",properties);
-    window.parent.postMessage({type:"home-assistant/subscribe-properties"},location.origin);
+    window.parent.postMessage(haSubscribeMessage(parentDesktopWidth()), location.origin);
     return()=>{window.removeEventListener("message",properties);window.parent.postMessage({type:"home-assistant/unsubscribe-properties"},location.origin)};
   },[]);
   const run = async (fn: () => Promise<unknown>, message = "Salvato") => {

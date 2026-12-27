@@ -1,4 +1,10 @@
-# Stato dell’incremento 1.2.0
+# Stato dell’incremento 1.2.1
+
+## Release 1.2.1
+
+- **Pannello Home Assistant su desktop**: in una finestra host più larga di 870 px l’iframe invia `kioskMode: true` con `home-assistant/subscribe-properties`, il protocollo ufficiale del pannello app di Home Assistant. La barra laterale sinistra di HA si chiude e il pannello disconnesso o disiscritto ripristina lo stato precedente.
+- **Telefono e finestre strette**: sotto la soglia di layout stretto di Home Assistant il messaggio resta senza `kioskMode`, quindi iOS e i telefoni non cambiano.
+- Verifiche locali: 289 test backend, 65 test browser (4 nuovi per il protocollo e l’integrazione in iframe), 1.255 chiavi i18n allineate e build frontend. Protocollo confrontato con il frontend di Home Assistant 2026.12.3; nessun collaudo su iPhone fisico.
 
 ## Release 1.2.0
 
