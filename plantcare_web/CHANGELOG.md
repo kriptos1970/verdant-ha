@@ -1,3 +1,10 @@
+# 1.2.2 — uscita rapida verso Home Assistant
+
+- **Ritorno a Home Assistant**: nella barra laterale di Verdant, quando è aperto come add-on, la voce Home Assistant diventa un pulsante «Torna a Home Assistant» che chiede a HA di aprire la pagina iniziale tramite `home-assistant/navigate`. La modalità kiosk termina e la barra laterale di HA ricompare.
+- **Riapertura non bloccata**: il ritorno sostituisce la voce di cronologia del pannello, quindi riaprendo Home Assistant non si resta di nuovo su Verdant.
+- **Telefono e desktop**: il pulsante è disponibile nel menu laterale di Verdant su entrambi; fuori dall’add-on resta l’etichetta informativa con versione e archivio.
+- Verifiche: 289 test backend, 68 test browser, 1.256 chiavi i18n allineate e build frontend.
+
 # 1.2.1 — senza barra laterale Home Assistant su desktop
 
 - **Pannello a schermo intero su desktop**: quando Verdant viene aperto dal pannello Home Assistant in una finestra larga, chiede a HA la modalità kiosk tramite il protocollo ufficiale dell’iframe (`home-assistant/subscribe-properties` con `kioskMode`). La barra laterale sinistra di Home Assistant scompare e viene ripristinata automaticamente uscendo da Verdant.

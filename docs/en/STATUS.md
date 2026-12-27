@@ -1,6 +1,12 @@
 # Status and known limits
 
-Current version: **1.2.1**; release assets are available through [GitHub Releases](https://github.com/kriptos1970/verdant-ha/releases). The add-on runs on a real Home Assistant installation with a personal archive.
+Current version: **1.2.2**; release assets are available through [GitHub Releases](https://github.com/kriptos1970/verdant-ha/releases). The add-on runs on a real Home Assistant installation with a personal archive.
+
+## Release 1.2.2
+
+- **Exit to Home Assistant**: the Home Assistant block in Verdant’s sidebar becomes an accessible “Back to Home Assistant” button. Inside the iframe it sends `{type: "home-assistant/navigate", path: "/", options: {replace: true}}` to the HA panel; outside the iframe it assigns `/` to the current window.
+- **History**: `replace: true` replaces the panel’s history entry with Home Assistant’s home, so reopening the browser no longer returns to the kiosk panel.
+- Local checks: 289 backend tests, 68 browser tests (3 new for the navigation message, fallback and iframe button), 1,256 aligned i18n keys and frontend build. `home-assistant/navigate` is handled by the Home Assistant 2026.12.3 `ha-panel-app` protocol.
 
 ## Release 1.2.1
 

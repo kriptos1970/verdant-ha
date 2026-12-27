@@ -4,6 +4,13 @@ User-facing English notes for GitHub releases. The script `scripts/release_notes
 uses the section that matches the add-on version; when a version is missing here it
 falls back to the Italian entry in [`CHANGELOG.md`](CHANGELOG.md).
 
+# 1.2.2 — quick exit back to Home Assistant
+
+- **Back to Home Assistant**: in Verdant’s sidebar, when opened as an add-on, the Home Assistant block becomes a “Back to Home Assistant” button that asks HA to open its home page via `home-assistant/navigate`. Kiosk mode ends and HA’s sidebar reappears.
+- **No reopen trap**: leaving replaces the panel’s history entry, so reopening Home Assistant no longer stays on Verdant.
+- **Phone and desktop**: the button is available in Verdant’s sidebar on both; outside the add-on the block stays informational with version and archive.
+- Checks: 289 backend tests, 68 browser tests, 1,256 aligned i18n keys and frontend build.
+
 # 1.2.1 — no Home Assistant sidebar on desktop
 
 - **Full-width panel on desktop**: when Verdant is opened from the Home Assistant panel in a wide window, it asks HA for kiosk mode through the official iframe protocol (`home-assistant/subscribe-properties` with `kioskMode`). Home Assistant’s left sidebar disappears and is restored automatically when leaving Verdant.

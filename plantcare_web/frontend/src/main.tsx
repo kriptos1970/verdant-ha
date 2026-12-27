@@ -77,7 +77,7 @@ import { TreatmentEditor, TreatmentPanel } from "./treatments";
 import { HealthAlbum, HealthPhotoEditor } from "./health-album";
 import { PlantLabel, LabelsTool } from "./plant-labels";
 import { routePlant } from "./plant-links";
-import { haSubscribeMessage, parentDesktopWidth } from "./ha-frame";
+import { haSubscribeMessage, leaveToHomeAssistant, parentDesktopWidth } from "./ha-frame";
 import { ActionGuide, PlantKnowledge, GuidesTool, DiagnosisTool } from "./health-guides";
 import { SpeciesCatalog } from "./species-catalog";
 import { IdentificationTool, SpeciesLibrary, BotanicalLookup, type PlantSeed } from "./knowledge";
@@ -656,11 +656,35 @@ function App() {
           )}
         </nav>
         <div className="sidebar-bottom">
-          <span className="connection-dot" />
-          <div>
-            Home Assistant
-            <small>{t("app.localArchive")} · {settings?.version || "…"}</small>
-          </div>
+          {settings?.ingress ? (
+            <button
+              type="button"
+              className="ha-home-link"
+              aria-label={t("app.backToHomeAssistant")}
+              title={t("app.backToHomeAssistant")}
+              onClick={() =>
+                leaveToHomeAssistant(
+                  window.parent !== window,
+                  window.parent,
+                  window,
+                )
+              }
+            >
+              <House size={17} aria-hidden="true" />
+              <span>
+                Home Assistant
+                <small>{t("app.backToHomeAssistant")}</small>
+              </span>
+            </button>
+          ) : (
+            <>
+              <span className="connection-dot" />
+              <div>
+                Home Assistant
+                <small>{t("app.localArchive")} · {settings?.version || "…"}</small>
+              </div>
+            </>
+          )}
           <button
             className="icon-button"
             aria-label={t("app.settingsAria")}

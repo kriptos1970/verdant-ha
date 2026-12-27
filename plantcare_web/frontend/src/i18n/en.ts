@@ -19,6 +19,7 @@ const en: Record<MessageKey, string> = {
   "app.emptyRooms": "Rooms will appear here when you add your plants.",
   "app.breadcrumb": "My garden",
   "app.localArchive": "Local archive",
+  "app.backToHomeAssistant": "Back to Home Assistant",
   "app.settingsAria": "Settings",
   "app.newPlant": "New plant",
   "app.newProduct": "New product",

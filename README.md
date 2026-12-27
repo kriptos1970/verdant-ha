@@ -111,7 +111,9 @@ diagnosis. Some long notes already stored in archives may remain in their origin
 
 ## Status
 
-Current version: **1.2.1** — [GitHub Releases](https://github.com/kriptos1970/verdant-ha/releases).
+Current version: **1.2.2** — [GitHub Releases](https://github.com/kriptos1970/verdant-ha/releases).
+
+Patch **1.2.2**: in Verdant’s sidebar the Home Assistant block becomes a “Back to Home Assistant” button that ends kiosk mode and opens HA’s home page, replacing the panel’s history entry.
 
 Patch **1.2.1**: on desktop the Verdant panel in Home Assistant requests kiosk mode and opens without HA’s left sidebar; phones and narrow windows keep the previous behavior.
 
@@ -122,7 +124,7 @@ but it is still under active development. Known limits and the remaining roadmap
 [docs/STATUS.md](docs/STATUS.md) and [ROADMAP.md](ROADMAP.md).
 
 Under the hood: Python 3.13, FastAPI, Pydantic, SQLite, React 19, TypeScript and Vite, built as
-a Home Assistant add-on for `aarch64` and `amd64`. 289 backend tests and 65 browser tests,
+a Home Assistant add-on for `aarch64` and `amd64`. 289 backend tests and 68 browser tests,
 plus translation checks, frontend type-check and build, run in CI on every push and pull request.
 
 ## Documentation

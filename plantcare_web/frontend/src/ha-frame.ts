@@ -25,3 +25,33 @@ export function parentDesktopWidth(): boolean {
     return false;
   }
 }
+
+export type HaNavigateMessage = {
+  type: "home-assistant/navigate";
+  path: "/";
+  options: { replace: true };
+};
+
+export function haHomeMessage(): HaNavigateMessage {
+  return {
+    type: "home-assistant/navigate",
+    path: "/",
+    options: { replace: true },
+  };
+}
+
+export function leaveToHomeAssistant(
+  embedded: boolean,
+  host: Pick<Window, "postMessage">,
+  own: { location: { origin: string; assign(url: string): void } },
+): void {
+  if (!embedded) {
+    own.location.assign("/");
+    return;
+  }
+  try {
+    host.postMessage(haHomeMessage(), own.location.origin);
+  } catch {
+    own.location.assign("/");
+  }
+}

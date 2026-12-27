@@ -254,6 +254,37 @@ svg {
 .sidebar-bottom .icon-button {
   margin-left: auto;
 }
+.ha-home-link {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  padding: 7px 8px;
+  margin: -7px 0 -7px -8px;
+  border: 0;
+  border-radius: 10px;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.ha-home-link:hover {
+  background: #e9f0e7;
+}
+.ha-home-link > svg {
+  flex-shrink: 0;
+  color: #4b7055;
+}
+.ha-home-link span {
+  min-width: 0;
+}
+.ha-home-link small {
+  font-size: var(--vc-text-10);
+  color: var(--muted);
+  margin-top: 4px;
+}
 .connection-dot {
   display: inline-block;
   width: 6px;

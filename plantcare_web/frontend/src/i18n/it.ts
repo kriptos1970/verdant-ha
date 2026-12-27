@@ -17,6 +17,7 @@ const it = {
   "app.emptyRooms": "Gli ambienti appariranno qui quando aggiungi le tue piante.",
   "app.breadcrumb": "Il mio giardino",
   "app.localArchive": "Archivio locale",
+  "app.backToHomeAssistant": "Torna a Home Assistant",
   "app.settingsAria": "Impostazioni",
   "app.newPlant": "Nuova pianta",
   "app.newProduct": "Nuovo prodotto",

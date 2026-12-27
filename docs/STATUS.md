@@ -1,4 +1,10 @@
-# Stato dell’incremento 1.2.1
+# Stato dell’incremento 1.2.2
+
+## Release 1.2.2
+
+- **Uscita verso Home Assistant**: la voce Home Assistant nella barra laterale di Verdant diventa un pulsante accessibile «Torna a Home Assistant». In iframe invia `{type: "home-assistant/navigate", path: "/", options: {replace: true}}` al pannello HA; fuori dall’iframe assegna `/` alla finestra corrente.
+- **Cronologia**: `replace: true` sostituisce la voce del pannello con la home di Home Assistant, evitando che riaprendo il browser si torni al pannello in modalità kiosk.
+- Verifiche locali: 289 test backend, 68 test browser (3 nuovi per il messaggio di navigazione, fallback e pulsante nell’iframe), 1.256 chiavi i18n allineate e build frontend. Protocollo `home-assistant/navigate` gestito da `ha-panel-app` di Home Assistant 2026.12.3.
 
 ## Release 1.2.1
 
